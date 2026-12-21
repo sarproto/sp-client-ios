@@ -19,9 +19,11 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  build:
-    name: Build iOS client
+  build-release:
+    name: Build and release iOS client
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout (with shared submodule, if any)
         uses: actions/checkout@v4
@@ -45,7 +47,7 @@ jobs:
 
       - name: Report missing sources
         if: steps.detect.outputs.kind == 'none'
-        run: echo "::notice title=iOS-порт ещё не начат::В репозитории нет файла решения/проекта (*.sln, *.slnx, Package.swift или Xcode-проекта). Сборка включится автоматически, когда появится код."
+        run: echo "::notice title=iOS-порт ещё не начат::В репозитории нет файла решения/проекта (*.sln, *.slnx, Package.swift или Xcode-проекта). Сборка и релиз включатся автоматически, когда появится код."
 
       - name: Setup .NET
         if: steps.detect.outputs.kind == 'dotnet'
@@ -80,11 +82,53 @@ jobs:
           if ls -d *.xcworkspace >/dev/null 2>&1; then
             container="$(ls -d *.xcworkspace | head -n 1)"
             scheme="$(xcodebuild -workspace "$container" -list -json | python3 -c "import json,sys; d=json.load(sys.stdin)['workspace']; print((d.get('schemes') or [''])[0])")"
-            xcodebuild -workspace "$container" -scheme "$scheme" -configuration Release -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO
+            xcodebuild -workspace "$container" -scheme "$scheme" -configuration Release -sdk iphonesimulator -derivedDataPath build build CODE_SIGNING_ALLOWED=NO
           else
             project="$(ls -d *.xcodeproj | head -n 1)"
-            xcodebuild -project "$project" -alltargets -configuration Release -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO
+            xcodebuild -project "$project" -alltargets -configuration Release -sdk iphonesimulator -derivedDataPath build build CODE_SIGNING_ALLOWED=NO
           fi
+
+      - name: Package build
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          asset=""
+          case "${{ steps.detect.outputs.kind }}" in
+            dotnet)
+              for proj in $(find . -name '*.csproj' -not -path './shared/*' -not -path '*/tests/*'); do
+                if grep -qE '<OutputType>(Exe|WinExe)</OutputType>' "$proj"; then
+                  dotnet publish "$proj" -c Release --no-restore -o artifacts/publish
+                fi
+              done
+              if [ -d artifacts/publish ] && [ -n "$(ls -A artifacts/publish 2>/dev/null)" ]; then
+                ditto -c -k --sequesterRsrc --keepParent artifacts/publish artifacts/ttui-client-ios-build.zip
+                asset="artifacts/ttui-client-ios-build.zip"
+              fi
+              ;;
+            swift)
+              if [ -d .build/release ]; then
+                ditto -c -k --sequesterRsrc --keepParent .build/release artifacts/ttui-client-ios-build.zip
+                asset="artifacts/ttui-client-ios-build.zip"
+              fi
+              ;;
+            xcode)
+              if [ -d build/Build/Products/Release-iphonesimulator ]; then
+                ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release-iphonesimulator artifacts/ttui-client-ios-build.zip
+                asset="artifacts/ttui-client-ios-build.zip"
+              fi
+              ;;
+          esac
+          if [ -n "$asset" ]; then echo "asset=$asset" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Upload build artifact
+        if: steps.package.outputs.asset != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ttui-client-ios-build
+          path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error
 
       - name: Upload test results
         if: always() && steps.detect.outputs.kind == 'dotnet'
@@ -93,3 +137,19 @@ jobs:
           name: ios-test-results
           path: artifacts/test-results
           if-no-files-found: ignore
+
+      - name: Publish build pre-release (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.package.outputs.asset != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: build-${{ github.run_number }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ASSET: ${{ steps.package.outputs.asset }}
+        run: |
+          gh release create "$TAG" "$ASSET" \
+            --target "$SHA" \
+            --title "iOS build ${{ github.run_number }}" \
+            --prerelease \
+            --notes "Автоматическая сборка из ветки main. Коммит: $SHA. Запуск: $RUN_URL"
