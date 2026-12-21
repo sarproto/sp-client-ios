@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build iOS client
+    runs-on: macos-latest
+    steps:
+      - name: Checkout (with shared submodule, if any)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Detect project
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ls *.slnx *.sln >/dev/null 2>&1; then
+            echo "kind=dotnet" >> "$GITHUB_OUTPUT"
+          elif [ -f "Package.swift" ]; then
+            echo "kind=swift" >> "$GITHUB_OUTPUT"
+          elif ls -d *.xcworkspace *.xcodeproj >/dev/null 2>&1; then
+            echo "kind=xcode" >> "$GITHUB_OUTPUT"
+          else
+            echo "kind=none" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report missing sources
+        if: steps.detect.outputs.kind == 'none'
+        run: echo "::notice title=iOS-порт ещё не начат::В репозитории нет файла решения/проекта (*.sln, *.slnx, Package.swift или Xcode-проекта). Сборка включится автоматически, когда появится код."
+
+      - name: Setup .NET
+        if: steps.detect.outputs.kind == 'dotnet'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and test (.NET)
+        if: steps.detect.outputs.kind == 'dotnet'
+        shell: bash
+        run: |
+          set -euo pipefail
+          solution="$(ls *.slnx *.sln 2>/dev/null | head -n 1)"
+          dotnet workload restore "$solution"
+          dotnet restore "$solution"
+          dotnet build "$solution" -c Release --no-restore
+          dotnet test "$solution" -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
+
+      - name: Build and test (SwiftPM)
+        if: steps.detect.outputs.kind == 'swift'
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift build -c release
+          if [ -d Tests ]; then swift test; fi
+
+      - name: Build (Xcode)
+        if: steps.detect.outputs.kind == 'xcode'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ls -d *.xcworkspace >/dev/null 2>&1; then
+            container="$(ls -d *.xcworkspace | head -n 1)"
+            scheme="$(xcodebuild -workspace "$container" -list -json | python3 -c "import json,sys; d=json.load(sys.stdin)['workspace']; print((d.get('schemes') or [''])[0])")"
+            xcodebuild -workspace "$container" -scheme "$scheme" -configuration Release -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO
+          else
+            project="$(ls -d *.xcodeproj | head -n 1)"
+            xcodebuild -project "$project" -alltargets -configuration Release -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO
+          fi
+
+      - name: Upload test results
+        if: always() && steps.detect.outputs.kind == 'dotnet'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: artifacts/test-results
+          if-no-files-found: ignore
