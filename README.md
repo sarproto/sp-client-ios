@@ -1,42 +1,42 @@
 # TrustTunnel UI — iOS (`ttui-client-ios`)
 
-> **Статус: порт ещё не начат.** В репозитории пока только описание и лицензия — исходного кода
-> iOS-клиента ещё нет.
+> **Status: port not started yet.** The repository currently contains only this description and the
+> license — there is no iOS client source code yet.
 
-Клиент VPN-протокола **TrustTunnel** для iOS. Платформенно-независимое ядро (модели, `tt://`/TOML,
-маршрутизация, подписки, `ConnectionController`, ViewModels) уже готово и лежит в
-[ttui-client-shared](https://github.com/trusttunnel-ui/ttui-client-shared); рабочая Windows-версия —
-в [ttui-client-windows](https://github.com/trusttunnel-ui/ttui-client-windows).
+A client for the **TrustTunnel** VPN protocol for iOS. The platform-independent core (models,
+`tt://`/TOML, routing, subscriptions, `ConnectionController`, ViewModels) is already available in
+[ttui-client-shared](https://github.com/trusttunnel-ui/ttui-client-shared); the working Windows version
+lives in [ttui-client-windows](https://github.com/trusttunnel-ui/ttui-client-windows).
 
-## Что должно появиться в этом репозитории
+## What will appear in this repository
 
-Чек-лист порта и контракты — в
+The porting checklist and contracts are in
 [PORTING.md](https://github.com/trusttunnel-ui/ttui-client-shared/blob/main/docs/PORTING.md).
 
-- UI-голова на iOS (.NET MAUI или SwiftUI) по тем же `MainViewModel` и разделам:
+- An iOS UI head (.NET MAUI or SwiftUI) built around the same `MainViewModel` and sections:
   `dashboard`, `servers`, `routing`, `logs`, `settings`.
-- Проект `TrustTunnel.Platform.iOS` с адаптерами контрактов `TrustTunnel.Core.Platform`:
-  - `IAppPaths` — контейнер приложения (`FileSystem.AppDataDirectory`);
-  - `ISecretProtector` — Keychain (`kSecClassGenericPassword`), App Group + Keychain Sharing для
-    обмена секретами с extension;
+- The `TrustTunnel.Platform.iOS` project with adapters for the `TrustTunnel.Core.Platform` contracts:
+  - `IAppPaths` — the app container (`FileSystem.AppDataDirectory`);
+  - `ISecretProtector` — Keychain (`kSecClassGenericPassword`), App Group + Keychain Sharing to share
+    secrets with the extension;
   - `ISystemProxy`, `IProcessResolver` — `UnsupportedSystemProxy` / `NullProcessResolver`;
-  - `IPrivilegeService` — повышение прав не поддерживается;
-  - `IStartupService` — не поддерживается;
-  - `IUrlProtocolService` — `CFBundleURLTypes` для схемы `tt://` в `Info.plist`;
-  - `ITrafficMeter` — счётчики `NEPacketTunnelFlow`;
-  - `INetworkProbe`, `IUiDispatcher`, `IEngineManager` (заглушка «встроен в приложение»).
-- Собственный `IVpnBackend`/`IVpnSession` поверх `NEPacketTunnelProvider` (отдельный target
-  расширения, entitlement `com.apple.developer.networking.networkextension` типа `packet-tunnel`) и
-  встроенной библиотеки TrustTunnel; дочерние процессы на iOS запрещены, `DesktopVpnBackend`
-  не используется.
-- Общий код подключается git-сабмодулем `shared/`
+  - `IPrivilegeService` — elevation not supported;
+  - `IStartupService` — not supported;
+  - `IUrlProtocolService` — `CFBundleURLTypes` for the `tt://` scheme in `Info.plist`;
+  - `ITrafficMeter` — `NEPacketTunnelFlow` counters;
+  - `INetworkProbe`, `IUiDispatcher`, `IEngineManager` ("embedded in the app" stub).
+- A dedicated `IVpnBackend`/`IVpnSession` on top of `NEPacketTunnelProvider` (a separate extension
+  target, entitlement `com.apple.developer.networking.networkextension` of type `packet-tunnel`) and the
+  embedded TrustTunnel library; child processes are forbidden on iOS, `DesktopVpnBackend` is not used.
+- The shared code is connected as the `shared/` git submodule
   (`git submodule add https://github.com/trusttunnel-ui/ttui-client-shared.git shared`).
 
-## Сборка
+## Build
 
-Пока не применимо: исходного кода в репозитории нет.
+Not applicable yet: there is no source code in this repository. CI auto-detects a .NET solution
+(`*.sln`/`*.slnx`), a SwiftPM package (`Package.swift`) or an Xcode project as soon as one is added.
 
-## Лицензия
+## License
 
-MIT, см. [LICENSE](LICENSE). Официальный движок [TrustTunnel Client](https://github.com/TrustTunnel/TrustTunnelClient) —
-Apache-2.0.
+MIT, see [LICENSE](LICENSE). The official [TrustTunnel Client](https://github.com/TrustTunnel/TrustTunnelClient)
+engine is Apache-2.0.
