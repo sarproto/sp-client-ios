@@ -41,7 +41,9 @@ public sealed class AppDelegate : UIApplicationDelegate
         [
             new HomeViewController(_main) { TabBarItem = MakeIconTab("shield.fill", 0) },
             new ServersViewController(_main) { TabBarItem = MakeIconTab("globe", 1) },
-            new SettingsViewController(_main) { TabBarItem = MakeIconTab("gearshape.fill", 2) },
+            new RoutingViewController(_main) { TabBarItem = MakeIconTab("arrow.triangle.branch", 2) },
+            new LogsViewController(_main) { TabBarItem = MakeIconTab("text.alignleft", 3) },
+            new SettingsViewController(_main) { TabBarItem = MakeIconTab("gearshape.fill", 4) },
         ];
 
         Window.RootViewController = tabs;
@@ -366,6 +368,24 @@ public sealed class SettingsViewController(MainViewModel main) : UIViewControlle
     {
         base.ViewDidLoad();
         View!.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+        var mode = new UIButton(UIButtonType.System)
+        {
+            TranslatesAutoresizingMaskIntoConstraints = false,
+        };
+        mode.SetTitleColor(UIColor.White, UIControlState.Normal);
+        mode.BackgroundColor = UIColor.FromRGBA(20, 30, 51, 200);
+        mode.Layer.CornerRadius = 22;
+        mode.ContentEdgeInsets = new UIEdgeInsets(10, 20, 10, 20);
+        void SyncMode() => mode.SetTitle($"Mode: {main.Dashboard.FriendlyModeTitle}", UIControlState.Normal);
+        SyncMode();
+        mode.TouchUpInside += (_, _) =>
+        {
+            var next = main.Dashboard.IsTunMode ? ConnectionMode.Proxy : ConnectionMode.Tun;
+            main.Dashboard.SetModeCommand.Execute(next);
+            SyncMode();
+        };
+        View.AddSubview(mode);
+
         var ver = new UILabel
         {
             Text = main.Settings.Version,
@@ -375,9 +395,71 @@ public sealed class SettingsViewController(MainViewModel main) : UIViewControlle
         };
         View.AddSubview(ver);
         NSLayoutConstraint.ActivateConstraints([
+            mode.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            mode.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor, -30),
             ver.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
-            ver.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor),
+            ver.TopAnchor.ConstraintEqualTo(mode.BottomAnchor, 16),
         ]);
+    }
+}
+
+public sealed class RoutingViewController(MainViewModel main) : UITableViewController
+{
+    public override void ViewDidLoad()
+    {
+        base.ViewDidLoad();
+        TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+        TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
+        main.Routing.Rules.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
+    }
+
+    public override nint RowsInSection(UITableView tableView, nint section) => main.Routing.Rules.Count;
+
+    public override UITableViewCell GetCell(UITableView tableView, NSIndexPath indexPath)
+    {
+        var cell = tableView.DequeueReusableCell("rule") ?? new UITableViewCell(UITableViewCellStyle.Subtitle, "rule");
+        var rule = main.Routing.Rules[indexPath.Row];
+        cell.BackgroundColor = UIColor.Clear;
+        cell.TextLabel!.Text = rule.Name;
+        cell.TextLabel.TextColor = rule.Enabled ? UIColor.White : UIColor.FromRGB(118, 136, 166);
+        cell.DetailTextLabel!.Text = $"{rule.ActionDisplay} · {rule.ProtocolDisplay}";
+        cell.DetailTextLabel.TextColor = UIColor.FromRGB(118, 136, 166);
+        return cell;
+    }
+
+    public override void RowSelected(UITableView tableView, NSIndexPath indexPath)
+    {
+        var rule = main.Routing.Rules[indexPath.Row];
+        rule.Enabled = !rule.Enabled;
+        tableView.ReloadRows([indexPath], UITableViewRowAnimation.None);
+        tableView.DeselectRow(indexPath, true);
+    }
+}
+
+public sealed class LogsViewController(MainViewModel main) : UITableViewController
+{
+    public override void ViewDidLoad()
+    {
+        base.ViewDidLoad();
+        TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+        TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
+        TableView.RowHeight = 42;
+        main.Logs.Entries.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
+    }
+
+    public override nint RowsInSection(UITableView tableView, nint section) => Math.Min(main.Logs.Entries.Count, 200);
+
+    public override UITableViewCell GetCell(UITableView tableView, NSIndexPath indexPath)
+    {
+        var cell = tableView.DequeueReusableCell("log") ?? new UITableViewCell(UITableViewCellStyle.Default, "log");
+        var entries = main.Logs.Entries;
+        var entry = entries[entries.Count - 1 - indexPath.Row];
+        cell.BackgroundColor = UIColor.Clear;
+        cell.TextLabel!.Text = $"{entry.Timestamp:HH:mm:ss}  {entry.Message}";
+        cell.TextLabel.Font = UIFont.MonospacedSystemFontOfSize(12, UIFontWeight.Regular);
+        cell.TextLabel.TextColor = UIColor.FromRGB(215, 224, 238);
+        cell.TextLabel.Lines = 2;
+        return cell;
     }
 }
 
