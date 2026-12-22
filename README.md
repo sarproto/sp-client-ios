@@ -37,6 +37,13 @@ dotnet build src/TrustTunnel.iOS.App/TrustTunnel.iOS.App.csproj -c Release
 - To complete packet forwarding inside `PacketTunnelExtension/PacketTunnelProvider.swift`, embed the compiled `TrustTunnelEngine.xcframework` and connect it to `self.packetFlow`.
 - For remote GitHub Actions CI, push the updated `ttui-client-shared` commit referenced by `shared/`.
 
+## Installation
+
+- `ttui-client-ios-simulator-arm64.zip` — a Simulator `.app`; runs only in iOS Simulator on Apple Silicon.
+- `ttui-client-ios-unsigned.ipa` — an **unsigned** app bundle. iOS refuses to install unsigned IPAs
+  on real devices. To run on a device it must be re-signed with an Apple Developer signing
+  certificate and provisioning profile (or built from Xcode with a development team selected).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The official [TrustTunnel Client](https://github.com/TrustTunnel/TrustTunnelClient) engine is Apache-2.0.
