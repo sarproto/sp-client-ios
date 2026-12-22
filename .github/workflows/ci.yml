@@ -44,16 +44,20 @@ jobs:
           dotnet build TrustTunnel.iOS.slnx -c Release --no-restore
           dotnet test TrustTunnel.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
 
-      - name: Select newest Xcode
+      - name: Select Xcode matching .NET iOS SDK
         shell: bash
         run: |
           set -euo pipefail
           ls -d /Applications/Xcode*.app
-          newest="$(ls -d /Applications/Xcode*.app | grep -v beta | sort -V | tail -n 1 || true)"
-          if [ -n "$newest" ]; then
-            echo "Selecting $newest"
-            sudo xcode-select -s "$newest"
+          if [ -d "/Applications/Xcode_26.0.1.app" ]; then
+            selected="/Applications/Xcode_26.0.1.app"
+          elif [ -d "/Applications/Xcode_26.0.app" ]; then
+            selected="/Applications/Xcode_26.0.app"
+          else
+            selected="/Applications/Xcode.app"
           fi
+          echo "Selecting $selected"
+          sudo xcode-select -s "$selected"
           xcodebuild -version
 
       - name: Install .NET iOS workload
@@ -67,18 +71,18 @@ jobs:
           mkdir -p artifacts/sim artifacts/dev artifacts/payload/Payload
           proj="src/TrustTunnel.iOS.App/TrustTunnel.iOS.App.csproj"
 
-          xcode_major="$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1)"
+          xcode_ver="$(xcodebuild -version | head -n 1 | awk '{print $2}')"
           tpv_arg=()
-          if [ "$xcode_major" = "26" ]; then
+          if [[ "$xcode_ver" == 26.0* ]]; then
             tpv_arg=("-p:IosTargetPlatformVersion=26.0")
           fi
 
-          dotnet build "$proj" -c Release -r iossimulator-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -o artifacts/sim
+          dotnet build "$proj" -c Release -r iossimulator-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -o artifacts/sim
           sim_app="$(find artifacts/sim -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$sim_app"
           ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/ttui-client-ios-simulator-arm64.zip
 
-          dotnet build "$proj" -c Release -r ios-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -o artifacts/dev
+          dotnet build "$proj" -c Release -r ios-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -o artifacts/dev
           dev_app="$(find artifacts/dev -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$dev_app"
           cp -R "$dev_app" artifacts/payload/Payload/
