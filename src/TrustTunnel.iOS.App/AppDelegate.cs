@@ -16,6 +16,11 @@ using UIKit;
 
 namespace TrustTunnel.iOS.App;
 
+public static class Application
+{
+    public static void Main(string[] args) => UIApplication.Main(args, null, typeof(AppDelegate));
+}
+
 [Register("AppDelegate")]
 public sealed class AppDelegate : UIApplicationDelegate
 {
@@ -91,7 +96,7 @@ public sealed class AppDelegate : UIApplicationDelegate
             Startup = new iOSStartupService(),
             ProtocolRegistration = new iOSProtocolService(),
             Dispatcher = dispatcher,
-            Dialogs = new NullDialogService(),
+            Dialogs = new iOSNullDialogService(),
             Clipboard = new iOSClipboardService(),
             Shell = new NullShellLauncher(),
             Theme = new NullThemeService(),
@@ -334,12 +339,13 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
     public async Task StartTunnelAsync(iOSPacketTunnelConfig config, CancellationToken cancellationToken)
     {
         var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
-        var manager = managers.FirstOrDefault() ?? new NETunnelProviderManager();
+        var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault() ?? new NETunnelProviderManager();
         var protocol = new NETunnelProviderProtocol
         {
             ProviderBundleIdentifier = "org.trusttunnel.ui.ios.tunnel",
             ServerAddress = config.Hostname,
-            ProviderConfiguration = new NSDictionary("configJson", config.ToJson()),
+            ProviderConfiguration = new NSDictionary<NSString, NSObject>(
+                new NSString("configJson"), new NSString(config.ToJson())),
         };
         manager.ProtocolConfiguration = protocol;
         manager.LocalizedDescription = "TrustTunnel";
@@ -354,7 +360,7 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
     {
         NETunnelProviderManager.LoadAllFromPreferences((managers, _) =>
         {
-            managers?.FirstOrDefault()?.Connection.StopVpnTunnel();
+            managers?.OfType<NETunnelProviderManager>().FirstOrDefault()?.Connection.StopVpnTunnel();
         });
         TunnelStateChanged?.Invoke(VpnSessionState.Stopped, null);
         return Task.CompletedTask;
@@ -379,6 +385,17 @@ internal sealed class iOSClipboardService : IClipboardService
 {
     public Task<string?> GetTextAsync() => Task.FromResult(UIPasteboard.General.String);
     public Task SetTextAsync(string text) { UIPasteboard.General.String = text; return Task.CompletedTask; }
+}
+
+internal sealed class iOSNullDialogService : IDialogService
+{
+    public bool Confirm(string title, string message, string primary = "OK", bool danger = false) => true;
+    public void Info(string title, string message) { }
+    public Profile? EditProfile(Profile? existing, string title = "") => existing?.Clone();
+    public ImportResult? ImportConfig(string initialText = "", bool subscriptionMode = false) => null;
+    public RoutingRule? EditRule(RoutingRule? existing) => existing?.Clone();
+    public string? OpenFile(string title, IReadOnlyList<FilePickerFilter> filters) => null;
+    public string? SaveFile(string title, IReadOnlyList<FilePickerFilter> filters, string suggestedFileName) => null;
 }
 
 internal sealed class iOSLifecycle : IAppLifecycle
