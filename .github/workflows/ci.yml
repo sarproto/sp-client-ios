@@ -70,7 +70,7 @@ jobs:
           xcode_major="$(xcodebuild -version | head -n 1 | awk '{print $2}' | cut -d. -f1)"
           tpv_arg=()
           if [ "$xcode_major" = "26" ]; then
-            tpv_arg=("-p:TargetPlatformVersion=26.0")
+            tpv_arg=("-p:IosTargetPlatformVersion=26.0")
           fi
 
           dotnet build "$proj" -c Release -r iossimulator-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -o artifacts/sim
