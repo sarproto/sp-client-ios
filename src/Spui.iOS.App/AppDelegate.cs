@@ -456,7 +456,7 @@ public sealed class LogsViewController(MainViewModel main) : UITableViewControll
         var entry = entries[entries.Count - 1 - indexPath.Row];
         cell.BackgroundColor = UIColor.Clear;
         cell.TextLabel!.Text = $"{entry.Timestamp:HH:mm:ss}  {entry.Message}";
-        cell.TextLabel.Font = UIFont.MonospacedSystemFontOfSize(12, UIFontWeight.Regular);
+        cell.TextLabel.Font = UIFont.FromName("Menlo", 12) ?? UIFont.SystemFontOfSize(12);
         cell.TextLabel.TextColor = UIColor.FromRGB(215, 224, 238);
         cell.TextLabel.Lines = 2;
         return cell;
