@@ -1,42 +1,42 @@
 # TrustTunnel UI — iOS (`ttui-client-ios`)
 
-> **Status: port not started yet.** The repository currently contains only this description and the
-> license — there is no iOS client source code yet.
+A simple, kid-friendly **TrustTunnel** VPN client for iOS built around the shared portable layer
+[ttui-client-shared](https://github.com/trusttunnel-ui/ttui-client-shared) (`shared/` submodule).
 
-A client for the **TrustTunnel** VPN protocol for iOS. The platform-independent core (models,
-`tt://`/TOML, routing, subscriptions, `ConnectionController`, ViewModels) is already available in
-[ttui-client-shared](https://github.com/trusttunnel-ui/ttui-client-shared); the working Windows version
-lives in [ttui-client-windows](https://github.com/trusttunnel-ui/ttui-client-windows).
+## What's included
 
-## What will appear in this repository
+- `src/TrustTunnel.Platform.iOS` (`net10.0`) — portable, unit-tested iOS adapters:
+  - `iOSAppPaths` — app container and App Group (`group.org.trusttunnel.ui`) paths;
+  - `iOSSecretProtector` — AES-256-GCM envelope encryption backed by `IIosKeychainBridge` (App Group Keychain Sharing + legacy `plain1:` compatibility);
+  - `iOSVpnBackend` / `iOSVpnSession` / `iOSPacketTunnelConfig` — `NEPacketTunnelProvider` session state machine, MTU clamping for iOS, JSON IPC config, and `RoutingCompiler` split-tunneling;
+  - `iOSPrivilegeService`, `iOSStartupService`, `iOSProtocolService`, `iOSEmbeddedEngineManager`, `iOSTrafficMeter`.
+- `src/TrustTunnel.iOS.App` (`net10.0-ios`) — native iOS UIKit head featuring:
+  - `AppDelegate` — 3-tab UI (`Home`, `Servers`, `Settings`), animated breathing shield orb with haptic feedback (`UIImpactFeedbackGenerator`), one-tap **Turn On / Turn Off**, `tt://` deep-link handling, and `NETunnelProviderManager` bridge;
+  - `Info.plist` (`CFBundleURLTypes` for `tt://`) and `Entitlements.plist` (App Group, Keychain Sharing, NetworkExtension packet-tunnel).
+- `PacketTunnelExtension/` — Swift `NEPacketTunnelProvider` template and `Info.plist`.
+- `tests/TrustTunnel.iOS.Tests` — unit tests for iOS adapters and packet tunnel lifecycle.
 
-The porting checklist and contracts are in
-[PORTING.md](https://github.com/trusttunnel-ui/ttui-client-shared/blob/main/docs/PORTING.md).
+## Build and test
 
-- An iOS UI head (.NET MAUI or SwiftUI) built around the same `MainViewModel` and sections:
-  `dashboard`, `servers`, `routing`, `logs`, `settings`.
-- The `TrustTunnel.Platform.iOS` project with adapters for the `TrustTunnel.Core.Platform` contracts:
-  - `IAppPaths` — the app container (`FileSystem.AppDataDirectory`);
-  - `ISecretProtector` — Keychain (`kSecClassGenericPassword`), App Group + Keychain Sharing to share
-    secrets with the extension;
-  - `ISystemProxy`, `IProcessResolver` — `UnsupportedSystemProxy` / `NullProcessResolver`;
-  - `IPrivilegeService` — elevation not supported;
-  - `IStartupService` — not supported;
-  - `IUrlProtocolService` — `CFBundleURLTypes` for the `tt://` scheme in `Info.plist`;
-  - `ITrafficMeter` — `NEPacketTunnelFlow` counters;
-  - `INetworkProbe`, `IUiDispatcher`, `IEngineManager` ("embedded in the app" stub).
-- A dedicated `IVpnBackend`/`IVpnSession` on top of `NEPacketTunnelProvider` (a separate extension
-  target, entitlement `com.apple.developer.networking.networkextension` of type `packet-tunnel`) and the
-  embedded TrustTunnel library; child processes are forbidden on iOS, `DesktopVpnBackend` is not used.
-- The shared code is connected as the `shared/` git submodule
-  (`git submodule add https://github.com/trusttunnel-ui/ttui-client-shared.git shared`).
+Portable adapters & tests (runs on Windows, Linux, macOS without Xcode/iOS workload):
 
-## Build
+```bash
+dotnet build TrustTunnel.iOS.slnx -c Release
+dotnet test TrustTunnel.iOS.slnx -c Release --no-build
+```
 
-Not applicable yet: there is no source code in this repository. CI auto-detects a .NET solution
-(`*.sln`/`*.slnx`), a SwiftPM package (`Package.swift`) or an Xcode project as soon as one is added.
+Native iOS app (`net10.0-ios`, requires macOS + Xcode + `.NET` iOS workload):
+
+```bash
+dotnet workload install ios
+dotnet build src/TrustTunnel.iOS.App/TrustTunnel.iOS.App.csproj -c Release
+```
+
+## Notes
+
+- To complete packet forwarding inside `PacketTunnelExtension/PacketTunnelProvider.swift`, embed the compiled `TrustTunnelEngine.xcframework` and connect it to `self.packetFlow`.
+- For remote GitHub Actions CI, push the updated `ttui-client-shared` commit referenced by `shared/`.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The official [TrustTunnel Client](https://github.com/TrustTunnel/TrustTunnelClient)
-engine is Apache-2.0.
+MIT, see [LICENSE](LICENSE). The official [TrustTunnel Client](https://github.com/TrustTunnel/TrustTunnelClient) engine is Apache-2.0.
