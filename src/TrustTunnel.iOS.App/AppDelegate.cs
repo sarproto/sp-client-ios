@@ -97,7 +97,7 @@ public sealed class AppDelegate : UIApplicationDelegate
             Startup = new iOSStartupService(),
             ProtocolRegistration = new iOSProtocolService(),
             Dispatcher = dispatcher,
-            Dialogs = new iOSNullDialogService(),
+            Dialogs = new iOSDialogService(),
             Clipboard = new iOSClipboardService(),
             Shell = new NullShellLauncher(),
             Theme = new NullThemeService(),
@@ -118,6 +118,7 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
     private readonly UIButton _serverChip = new(UIButtonType.System);
     private readonly UILabel _statusTitle = new();
     private readonly UILabel _statusHint = new();
+    private readonly UIButton _pasteButton = new(UIButtonType.System);
     private readonly CAShapeLayer _arc1 = new();
     private readonly CAShapeLayer _arc2 = new();
     private readonly CAShapeLayer _arc3 = new();
@@ -174,6 +175,15 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         _statusHint.Lines = 2;
         View.AddSubview(_statusHint);
 
+        _pasteButton.TranslatesAutoresizingMaskIntoConstraints = false;
+        _pasteButton.SetTitle(UiContract.Texts.PasteLink, UIControlState.Normal);
+        _pasteButton.SetTitleColor(UIColor.White, UIControlState.Normal);
+        _pasteButton.BackgroundColor = UIColor.FromRGB(91, 141, 239);
+        _pasteButton.Layer.CornerRadius = 22;
+        _pasteButton.ContentEdgeInsets = new UIEdgeInsets(10, 22, 10, 22);
+        _pasteButton.TouchUpInside += (_, _) => main.Servers.ImportClipboardCommand.Execute(null);
+        View.AddSubview(_pasteButton);
+
         NSLayoutConstraint.ActivateConstraints([
             _serverChip.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
             _serverChip.TopAnchor.ConstraintEqualTo(View.SafeAreaLayoutGuide.TopAnchor, 28),
@@ -186,6 +196,8 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
             _statusHint.TopAnchor.ConstraintEqualTo(_statusTitle.BottomAnchor, 6),
             _statusHint.LeadingAnchor.ConstraintEqualTo(View.LeadingAnchor, 28),
             _statusHint.TrailingAnchor.ConstraintEqualTo(View.TrailingAnchor, -28),
+            _pasteButton.TopAnchor.ConstraintEqualTo(_statusHint.BottomAnchor, 16),
+            _pasteButton.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
         ]);
 
         main.Dashboard.PropertyChanged += (_, _) => InvokeOnMainThread(Refresh);
@@ -279,17 +291,47 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         _statusTitle.Text = d.HeroTitle;
         _statusTitle.TextColor = d.IsConnected ? c1 : d.HasError ? c1 : UIColor.White;
         _statusHint.Text = d.HeroHint;
+        _pasteButton.Hidden = d.HasProfile;
     }
 }
 
 public sealed class ServersViewController(MainViewModel main) : UITableViewController
 {
+    private readonly UIButton _pasteButton = new(UIButtonType.System);
+    private readonly UILabel _emptyLabel = new();
+
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
         TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
         TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
+        TableView.ContentInset = new UIEdgeInsets(64, 0, 0, 0);
         main.Servers.Items.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
+
+        _pasteButton.TranslatesAutoresizingMaskIntoConstraints = false;
+        _pasteButton.SetTitle(UiContract.Texts.PasteLink, UIControlState.Normal);
+        _pasteButton.SetTitleColor(UIColor.White, UIControlState.Normal);
+        _pasteButton.BackgroundColor = UIColor.FromRGB(91, 141, 239);
+        _pasteButton.Layer.CornerRadius = 20;
+        _pasteButton.ContentEdgeInsets = new UIEdgeInsets(9, 20, 9, 20);
+        _pasteButton.TouchUpInside += (_, _) => main.Servers.ImportClipboardCommand.Execute(null);
+        View.AddSubview(_pasteButton);
+
+        _emptyLabel.TranslatesAutoresizingMaskIntoConstraints = false;
+        _emptyLabel.Text = UiContract.Texts.EmptyServers + "\n" + UiContract.Texts.EmptyServersHint;
+        _emptyLabel.TextColor = UIColor.FromRGB(118, 136, 166);
+        _emptyLabel.TextAlignment = UITextAlignment.Center;
+        _emptyLabel.Lines = 0;
+        View.AddSubview(_emptyLabel);
+
+        NSLayoutConstraint.ActivateConstraints([
+            _pasteButton.TopAnchor.ConstraintEqualTo(View.SafeAreaLayoutGuide.TopAnchor, 8),
+            _pasteButton.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            _emptyLabel.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            _emptyLabel.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor, -40),
+            _emptyLabel.LeadingAnchor.ConstraintEqualTo(View.LeadingAnchor, 28),
+            _emptyLabel.TrailingAnchor.ConstraintEqualTo(View.TrailingAnchor, -28),
+        ]);
     }
 
     public override nint RowsInSection(UITableView tableView, nint section) => main.Servers.Items.Count;
@@ -309,6 +351,12 @@ public sealed class ServersViewController(MainViewModel main) : UITableViewContr
     {
         main.Servers.Select(main.Servers.Items[indexPath.Row]);
         if (TabBarController != null) TabBarController.SelectedIndex = 0;
+    }
+
+    public override void ViewWillAppear(bool animated)
+    {
+        base.ViewWillAppear(animated);
+        _emptyLabel.Hidden = main.Servers.Items.Count > 0;
     }
 }
 
@@ -389,10 +437,20 @@ internal sealed class iOSClipboardService : IClipboardService
     public Task SetTextAsync(string text) { UIPasteboard.General.String = text; return Task.CompletedTask; }
 }
 
-internal sealed class iOSNullDialogService : IDialogService
+internal sealed class iOSDialogService : IDialogService
 {
     public bool Confirm(string title, string message, string primary = "OK", bool danger = false) => true;
-    public void Info(string title, string message) { }
+    public void Info(string title, string message)
+    {
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            var presenter = UIApplication.SharedApplication.KeyWindow?.RootViewController;
+            while (presenter?.PresentedViewController != null) presenter = presenter.PresentedViewController;
+            var alert = UIAlertController.Create(title, message, UIAlertControllerStyle.Alert);
+            alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ => { }));
+            presenter?.PresentViewController(alert, true, null);
+        });
+    }
     public Profile? EditProfile(Profile? existing, string title = "") => existing?.Clone();
     public ImportResult? ImportConfig(string initialText = "", bool subscriptionMode = false) => null;
     public RoutingRule? EditRule(RoutingRule? existing) => existing?.Clone();
