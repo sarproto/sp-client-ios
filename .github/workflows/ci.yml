@@ -31,6 +31,10 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Check shared UI contract
+        shell: bash
+        run: python3 shared/scripts/check-ui-contract.py --repo .
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:

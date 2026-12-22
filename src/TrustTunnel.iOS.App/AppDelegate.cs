@@ -10,6 +10,7 @@ using TrustTunnel.Core.State;
 using TrustTunnel.Core.Toml;
 using TrustTunnel.Core.Utils;
 using TrustTunnel.Platform.iOS;
+using TrustTunnel.Presentation;
 using TrustTunnel.Presentation.Services;
 using TrustTunnel.Presentation.ViewModels;
 using UIKit;
@@ -275,9 +276,9 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         _arc2.StrokeColor = c2.CGColor;
         _arc3.StrokeColor = c1.CGColor;
         CATransaction.Commit();
-        _statusTitle.Text = !d.HasProfile ? "Add a server" : d.FriendlyStatusTitle;
+        _statusTitle.Text = d.HeroTitle;
         _statusTitle.TextColor = d.IsConnected ? c1 : d.HasError ? c1 : UIColor.White;
-        _statusHint.Text = !d.HasProfile ? "Add a tt:// link to get started" : d.FriendlyStatusHint;
+        _statusHint.Text = d.HeroHint;
     }
 }
 
