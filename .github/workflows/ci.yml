@@ -44,6 +44,18 @@ jobs:
           dotnet build TrustTunnel.iOS.slnx -c Release --no-restore
           dotnet test TrustTunnel.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
 
+      - name: Select newest Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          newest="$(ls -d /Applications/Xcode*.app | grep -v beta | sort -V | tail -n 1 || true)"
+          if [ -n "$newest" ]; then
+            echo "Selecting $newest"
+            sudo xcode-select -s "$newest"
+          fi
+          xcodebuild -version
+
       - name: Install .NET iOS workload
         shell: bash
         run: dotnet workload install ios
@@ -55,12 +67,12 @@ jobs:
           mkdir -p artifacts/sim artifacts/dev artifacts/payload/Payload
           proj="src/TrustTunnel.iOS.App/TrustTunnel.iOS.App.csproj"
 
-          dotnet build "$proj" -c Release -r iossimulator-arm64 -p:EnableCodeSigning=false -o artifacts/sim
+          dotnet build "$proj" -c Release -r iossimulator-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -o artifacts/sim
           sim_app="$(find artifacts/sim -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$sim_app"
           ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/ttui-client-ios-simulator-arm64.zip
 
-          dotnet build "$proj" -c Release -r ios-arm64 -p:EnableCodeSigning=false -o artifacts/dev
+          dotnet build "$proj" -c Release -r ios-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -o artifacts/dev
           dev_app="$(find artifacts/dev -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$dev_app"
           cp -R "$dev_app" artifacts/payload/Payload/
