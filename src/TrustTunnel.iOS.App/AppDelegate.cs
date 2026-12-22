@@ -352,7 +352,8 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         manager.Enabled = true;
         await manager.SaveToPreferencesAsync();
         await manager.LoadFromPreferencesAsync();
-        manager.Connection.StartVpnTunnel();
+        if (!manager.Connection.StartVpnTunnel(out var error) && error != null)
+            throw new InvalidOperationException(error.LocalizedDescription);
         TunnelStateChanged?.Invoke(VpnSessionState.Connected, null);
     }
 
