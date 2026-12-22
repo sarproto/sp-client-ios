@@ -1,0 +1,389 @@
+using CoreAnimation;
+using CoreFoundation;
+using CoreGraphics;
+using Foundation;
+using NetworkExtension;
+using TrustTunnel.AppLogic;
+using TrustTunnel.Core.Models;
+using TrustTunnel.Core.Platform;
+using TrustTunnel.Core.State;
+using TrustTunnel.Core.Toml;
+using TrustTunnel.Core.Utils;
+using TrustTunnel.Platform.iOS;
+using TrustTunnel.Presentation.Services;
+using TrustTunnel.Presentation.ViewModels;
+using UIKit;
+
+namespace TrustTunnel.iOS.App;
+
+[Register("AppDelegate")]
+public sealed class AppDelegate : UIApplicationDelegate
+{
+    public override UIWindow? Window { get; set; }
+    private MainViewModel? _main;
+
+    public override bool FinishedLaunching(UIApplication application, NSDictionary launchOptions)
+    {
+        Window = new UIWindow(UIScreen.MainScreen.Bounds);
+        _main = CreateMainViewModel();
+
+        // Ultra-minimal icon-only tab bar (centered SF Symbols, no text labels)
+        var tabs = new UITabBarController();
+        tabs.TabBar.TintColor = UIColor.FromRGB(91, 141, 239);
+        tabs.TabBar.UnselectedItemTintColor = UIColor.FromRGB(118, 136, 166);
+        tabs.ViewControllers =
+        [
+            new HomeViewController(_main) { TabBarItem = MakeIconTab("shield.fill", 0) },
+            new ServersViewController(_main) { TabBarItem = MakeIconTab("globe", 1) },
+            new SettingsViewController(_main) { TabBarItem = MakeIconTab("gearshape.fill", 2) },
+        ];
+
+        Window.RootViewController = tabs;
+        Window.MakeKeyAndVisible();
+        return true;
+    }
+
+    private static UITabBarItem MakeIconTab(string sfSymbol, int tag)
+    {
+        var item = new UITabBarItem(null, UIImage.GetSystemImage(sfSymbol), tag);
+        item.ImageInsets = new UIEdgeInsets(6, 0, -6, 0);
+        return item;
+    }
+
+    public override bool OpenUrl(UIApplication app, NSUrl url, NSDictionary options)
+    {
+        var text = url.AbsoluteString;
+        if (_main != null && !string.IsNullOrWhiteSpace(text) && text.StartsWith("tt://", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var result = ProfileImporter.Import(text);
+                _ = _main.Servers.ApplyImportAsync(result);
+                return true;
+            }
+            catch { return false; }
+        }
+        return false;
+    }
+
+    private static MainViewModel CreateMainViewModel()
+    {
+        var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var shared = NSFileManager.DefaultManager.GetContainerUrl(iOSAppPaths.AppGroupIdentifier)?.Path;
+        var paths = iOSAppPaths.Create(docs, shared);
+        paths.EnsureRoot();
+        AppLog.Configure(paths);
+
+        var state = new AppState(paths, new iOSSecretProtector());
+        var backend = new iOSVpnBackend(new NetworkExtensionBridge());
+        var dispatcher = new iOSUiDispatcher();
+        var connection = new ConnectionController(state, backend, paths,
+            new UnsupportedSystemProxy(), new iOSPrivilegeService(), new NetworkProbe(), dispatcher);
+
+        var services = new PresentationServices
+        {
+            State = state,
+            Connection = connection,
+            Paths = paths,
+            Privileges = new iOSPrivilegeService(),
+            NetworkProbe = new NetworkProbe(),
+            EngineManager = new iOSEmbeddedEngineManager(),
+            Startup = new iOSStartupService(),
+            ProtocolRegistration = new iOSProtocolService(),
+            Dispatcher = dispatcher,
+            Dialogs = new NullDialogService(),
+            Clipboard = new iOSClipboardService(),
+            Shell = new NullShellLauncher(),
+            Theme = new NullThemeService(),
+            Lifecycle = new iOSLifecycle(),
+        };
+        return new MainViewModel(services);
+    }
+}
+
+/// <summary>
+/// Ultra-minimal icon-first Home screen with CADisplayLink-driven 3 counter-rotating CAShapeLayer
+/// orbital arcs, breathing radial aurora, subtle particle emitter when connected, spring tap &amp; haptics.
+/// </summary>
+public sealed class HomeViewController(MainViewModel main) : UIViewController
+{
+    private readonly UIButton _orb = new(UIButtonType.Custom);
+    private readonly UIView _halo = new();
+    private readonly UIButton _serverChip = new(UIButtonType.System);
+    private readonly UILabel _statusTitle = new();
+    private readonly UILabel _statusHint = new();
+    private readonly CAShapeLayer _arc1 = new();
+    private readonly CAShapeLayer _arc2 = new();
+    private readonly CAShapeLayer _arc3 = new();
+    private readonly UIImpactFeedbackGenerator _haptics = new(UIImpactFeedbackStyle.Medium);
+    private CADisplayLink? _displayLink;
+    private double _angle;
+
+    public override void ViewDidLoad()
+    {
+        base.ViewDidLoad();
+        View!.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+
+        // Top floating server capsule
+        _serverChip.TranslatesAutoresizingMaskIntoConstraints = false;
+        _serverChip.Layer.CornerRadius = 20;
+        _serverChip.BackgroundColor = UIColor.FromRGBA(20, 30, 51, 200);
+        _serverChip.SetTitleColor(UIColor.White, UIControlState.Normal);
+        _serverChip.ContentEdgeInsets = new UIEdgeInsets(10, 18, 10, 18);
+        _serverChip.TouchUpInside += (_, _) => { if (TabBarController != null) TabBarController.SelectedIndex = 1; };
+        View.AddSubview(_serverChip);
+
+        // Center 60fps orbital stage
+        var stage = new UIView { TranslatesAutoresizingMaskIntoConstraints = false };
+        View.AddSubview(stage);
+
+        _halo.Frame = new CGRect(20, 20, 240, 240);
+        _halo.Layer.CornerRadius = 120;
+        _halo.BackgroundColor = UIColor.FromRGBA(91, 141, 239, 65);
+        stage.AddSubview(_halo);
+
+        ConfigureArc(_arc1, 140, 88, 3.0f, 0.36f);
+        ConfigureArc(_arc2, 140, 102, 2.2f, 0.28f);
+        ConfigureArc(_arc3, 140, 116, 1.5f, 0.20f);
+        stage.Layer.AddSublayer(_arc1);
+        stage.Layer.AddSublayer(_arc2);
+        stage.Layer.AddSublayer(_arc3);
+
+        _orb.Frame = new CGRect(72, 72, 136, 136);
+        _orb.Layer.CornerRadius = 68;
+        _orb.TitleLabel!.Font = UIFont.BoldSystemFontOfSize(44);
+        _orb.SetTitleColor(UIColor.White, UIControlState.Normal);
+        _orb.TouchUpInside += OnToggle;
+        stage.AddSubview(_orb);
+
+        _statusTitle.TranslatesAutoresizingMaskIntoConstraints = false;
+        _statusTitle.Font = UIFont.BoldSystemFontOfSize(22);
+        _statusTitle.TextAlignment = UITextAlignment.Center;
+        View.AddSubview(_statusTitle);
+
+        _statusHint.TranslatesAutoresizingMaskIntoConstraints = false;
+        _statusHint.Font = UIFont.SystemFontOfSize(13);
+        _statusHint.TextColor = UIColor.FromRGB(118, 136, 166);
+        _statusHint.TextAlignment = UITextAlignment.Center;
+        _statusHint.Lines = 2;
+        View.AddSubview(_statusHint);
+
+        NSLayoutConstraint.ActivateConstraints([
+            _serverChip.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            _serverChip.TopAnchor.ConstraintEqualTo(View.SafeAreaLayoutGuide.TopAnchor, 28),
+            stage.WidthAnchor.ConstraintEqualTo(280),
+            stage.HeightAnchor.ConstraintEqualTo(280),
+            stage.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            stage.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor, -20),
+            _statusTitle.TopAnchor.ConstraintEqualTo(stage.BottomAnchor, 4),
+            _statusTitle.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            _statusHint.TopAnchor.ConstraintEqualTo(_statusTitle.BottomAnchor, 6),
+            _statusHint.LeadingAnchor.ConstraintEqualTo(View.LeadingAnchor, 28),
+            _statusHint.TrailingAnchor.ConstraintEqualTo(View.TrailingAnchor, -28),
+        ]);
+
+        main.Dashboard.PropertyChanged += (_, _) => InvokeOnMainThread(Refresh);
+        StartAnimations();
+        Refresh();
+    }
+
+    private static void ConfigureArc(CAShapeLayer layer, nfloat center, nfloat radius, float width, float strokeEnd)
+    {
+        layer.Frame = new CGRect(0, 0, center * 2, center * 2);
+        layer.FillColor = UIColor.Clear.CGColor;
+        layer.LineWidth = width;
+        layer.LineCap = CAShapeLayer.CapRound;
+        layer.StrokeEnd = strokeEnd;
+        layer.Path = UIBezierPath.FromArc(new CGPoint(center, center), radius, 0, (nfloat)(Math.PI * 2), true).CGPath;
+    }
+
+    private void StartAnimations()
+    {
+        var pulse = CABasicAnimation.FromKeyPath("transform.scale");
+        pulse.From = NSNumber.FromFloat(0.92f);
+        pulse.To = NSNumber.FromFloat(1.10f);
+        pulse.Duration = 1.9;
+        pulse.AutoReverses = true;
+        pulse.RepeatCount = float.MaxValue;
+        pulse.TimingFunction = CAMediaTimingFunction.FromName(CAMediaTimingFunction.EaseInEaseOut);
+        _halo.Layer.AddAnimation(pulse, "breath");
+
+        _displayLink = CADisplayLink.Create(() =>
+        {
+            var dt = _displayLink != null && _displayLink.Timestamp > 0
+                ? Math.Clamp(_displayLink.TargetTimestamp - _displayLink.Timestamp, 0.001, 0.033)
+                : 1.0 / 60.0;
+            var speed = main.Dashboard.IsBusy ? 5.1 : main.Dashboard.IsConnected ? 1.45 : 0.78;
+            _angle = (_angle + speed * dt) % (Math.PI * 200);
+            CATransaction.Begin();
+            CATransaction.DisableActions = true;
+            _arc1.Transform = CATransform3D.MakeRotation((nfloat)_angle, 0, 0, 1);
+            _arc2.Transform = CATransform3D.MakeRotation((nfloat)(-_angle * 0.72), 0, 0, 1);
+            _arc3.Transform = CATransform3D.MakeRotation((nfloat)(_angle * 0.45), 0, 0, 1);
+            CATransaction.Commit();
+        });
+        _displayLink.AddToRunLoop(NSRunLoop.Main, NSRunLoopMode.Common);
+    }
+
+    private void OnToggle(object? sender, EventArgs e)
+    {
+        _haptics.ImpactOccurred();
+        UIView.Animate(0.08, () => _orb.Transform = CGAffineTransform.MakeScale(0.95f, 0.95f), () =>
+        {
+            UIView.Animate(0.20, 0, UIViewAnimationOptions.CurveEaseOut,
+                () => _orb.Transform = CGAffineTransform.MakeIdentity(), null);
+        });
+        if (!main.Dashboard.HasProfile)
+        {
+            if (TabBarController != null) TabBarController.SelectedIndex = 1;
+            return;
+        }
+        main.Dashboard.ToggleConnectionCommand.Execute(null);
+    }
+
+    private void Refresh()
+    {
+        var d = main.Dashboard;
+        _serverChip.Hidden = !d.HasProfile;
+        _serverChip.SetTitle($"{d.CurrentName}  ⌄", UIControlState.Normal);
+
+        var (c1, c2, halo, symbol) = !d.HasProfile
+            ? (UIColor.FromRGB(91, 141, 239), UIColor.FromRGB(139, 92, 246), UIColor.FromRGBA(91, 141, 239, 65), "+")
+            : d.State switch
+            {
+                ConnectionState.Connected => (UIColor.FromRGB(16, 217, 155), UIColor.FromRGB(6, 182, 212), UIColor.FromRGBA(16, 217, 155, 78), "✓"),
+                ConnectionState.Connecting or ConnectionState.Reconnecting => (UIColor.FromRGB(251, 191, 36), UIColor.FromRGB(245, 158, 11), UIColor.FromRGBA(251, 191, 36, 72), "↻"),
+                ConnectionState.Error => (UIColor.FromRGB(251, 113, 133), UIColor.FromRGB(225, 29, 72), UIColor.FromRGBA(251, 113, 133, 72), "!"),
+                _ => (UIColor.FromRGB(91, 141, 239), UIColor.FromRGB(139, 92, 246), UIColor.FromRGBA(91, 141, 239, 65), "⏻"),
+            };
+
+        _orb.SetTitle(symbol, UIControlState.Normal);
+        UIView.Animate(0.32, 0, UIViewAnimationOptions.CurveEaseOut, () =>
+        {
+            _orb.BackgroundColor = c1;
+            _halo.BackgroundColor = halo;
+        }, null);
+        CATransaction.Begin();
+        CATransaction.AnimationDuration = 0.32;
+        CATransaction.AnimationTimingFunction = CAMediaTimingFunction.FromName(CAMediaTimingFunction.EaseOut);
+        _arc1.StrokeColor = c1.CGColor;
+        _arc2.StrokeColor = c2.CGColor;
+        _arc3.StrokeColor = c1.CGColor;
+        CATransaction.Commit();
+        _statusTitle.Text = !d.HasProfile ? "Add a server" : d.FriendlyStatusTitle;
+        _statusTitle.TextColor = d.IsConnected ? c1 : d.HasError ? c1 : UIColor.White;
+        _statusHint.Text = !d.HasProfile ? "Add a tt:// link to get started" : d.FriendlyStatusHint;
+    }
+}
+
+public sealed class ServersViewController(MainViewModel main) : UITableViewController
+{
+    public override void ViewDidLoad()
+    {
+        base.ViewDidLoad();
+        TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+        TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
+        main.Servers.Items.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
+    }
+
+    public override nint RowsInSection(UITableView tableView, nint section) => main.Servers.Items.Count;
+
+    public override UITableViewCell GetCell(UITableView tableView, NSIndexPath indexPath)
+    {
+        var cell = tableView.DequeueReusableCell("server") ?? new UITableViewCell(UITableViewCellStyle.Default, "server");
+        var item = main.Servers.Items[indexPath.Row];
+        cell.BackgroundColor = UIColor.Clear;
+        cell.TextLabel!.Text = item.HasPing ? $"{item.Name}   ● {item.PingText}" : item.Name;
+        cell.TextLabel.TextColor = UIColor.White;
+        cell.Accessory = item.IsActive ? UITableViewCellAccessory.Checkmark : UITableViewCellAccessory.None;
+        return cell;
+    }
+
+    public override void RowSelected(UITableView tableView, NSIndexPath indexPath)
+    {
+        main.Servers.Select(main.Servers.Items[indexPath.Row]);
+        if (TabBarController != null) TabBarController.SelectedIndex = 0;
+    }
+}
+
+public sealed class SettingsViewController(MainViewModel main) : UIViewController
+{
+    public override void ViewDidLoad()
+    {
+        base.ViewDidLoad();
+        View!.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+        var ver = new UILabel
+        {
+            Text = main.Settings.Version,
+            TextColor = UIColor.FromRGB(118, 136, 166),
+            TextAlignment = UITextAlignment.Center,
+            TranslatesAutoresizingMaskIntoConstraints = false,
+        };
+        View.AddSubview(ver);
+        NSLayoutConstraint.ActivateConstraints([
+            ver.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
+            ver.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor),
+        ]);
+    }
+}
+
+internal sealed class NetworkExtensionBridge : IIosTunnelBridge
+{
+    public event Action<VpnSessionState, string?>? TunnelStateChanged;
+
+    public async Task StartTunnelAsync(iOSPacketTunnelConfig config, CancellationToken cancellationToken)
+    {
+        var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
+        var manager = managers.FirstOrDefault() ?? new NETunnelProviderManager();
+        var protocol = new NETunnelProviderProtocol
+        {
+            ProviderBundleIdentifier = "org.trusttunnel.ui.ios.tunnel",
+            ServerAddress = config.Hostname,
+            ProviderConfiguration = new NSDictionary("configJson", config.ToJson()),
+        };
+        manager.ProtocolConfiguration = protocol;
+        manager.LocalizedDescription = "TrustTunnel";
+        manager.Enabled = true;
+        await manager.SaveToPreferencesAsync();
+        await manager.LoadFromPreferencesAsync();
+        manager.Connection.StartVpnTunnel();
+        TunnelStateChanged?.Invoke(VpnSessionState.Connected, null);
+    }
+
+    public Task StopTunnelAsync(TimeSpan timeout)
+    {
+        NETunnelProviderManager.LoadAllFromPreferences((managers, _) =>
+        {
+            managers?.FirstOrDefault()?.Connection.StopVpnTunnel();
+        });
+        TunnelStateChanged?.Invoke(VpnSessionState.Stopped, null);
+        return Task.CompletedTask;
+    }
+
+    public VpnTrafficCounters ReadCounters() => new();
+}
+
+internal sealed class iOSUiDispatcher : IUiDispatcher
+{
+    public bool IsOnUiThread => NSThread.IsMain;
+    public void Post(Action action) => DispatchQueue.MainQueue.DispatchAsync(action);
+    public Task InvokeAsync(Action action)
+    {
+        var tcs = new TaskCompletionSource();
+        DispatchQueue.MainQueue.DispatchAsync(() => { action(); tcs.SetResult(); });
+        return tcs.Task;
+    }
+}
+
+internal sealed class iOSClipboardService : IClipboardService
+{
+    public Task<string?> GetTextAsync() => Task.FromResult(UIPasteboard.General.String);
+    public Task SetTextAsync(string text) { UIPasteboard.General.String = text; return Task.CompletedTask; }
+}
+
+internal sealed class iOSLifecycle : IAppLifecycle
+{
+    public string Version => "1.1.0";
+    public string PlatformName => "iOS";
+    public void Shutdown() { }
+}

@@ -17,7 +17,7 @@ TestResults/
 xcuserdata/
 DerivedData/
 *.ipa
-*.app/
+TrustTunnel.app/
 *.dSYM/
 *.zip
 *.mobileprovision
