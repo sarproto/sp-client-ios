@@ -75,7 +75,8 @@ jobs:
           mkdir -p artifacts/sim artifacts/dev artifacts/payload/Payload
           proj="src/TrustTunnel.iOS.App/TrustTunnel.iOS.App.csproj"
 
-          xcode_ver="$(xcodebuild -version | head -n 1 | awk '{print $2}')"
+          xcodebuild -version > "$RUNNER_TEMP/xcode-version.txt"
+          xcode_ver="$(awk 'NR == 1 { print $2 }' "$RUNNER_TEMP/xcode-version.txt")"
           tpv_arg=()
           if [[ "$xcode_ver" == 26.0* ]]; then
             tpv_arg=("-p:IosTargetPlatformVersion=26.0")
