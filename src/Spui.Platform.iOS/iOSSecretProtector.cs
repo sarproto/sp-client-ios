@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using TrustTunnel.Core.Platform;
+using Spui.Core.Platform;
 
-namespace TrustTunnel.Platform.iOS;
+namespace Spui.Platform.iOS;
 
 /// <summary>Keychain persistence seam (supports App Group Keychain Sharing on device).</summary>
 public interface IIosKeychainBridge
@@ -18,9 +18,9 @@ public interface IIosKeychainBridge
 public sealed class iOSSecretProtector : ISecretProtector
 {
     public const string Prefix = "ios1:";
-    public const string DefaultService = "org.trusttunnel.ui.ios.vault";
+    public const string DefaultService = "org.spui.ui.ios.vault";
     public const string DefaultAccount = "master-key";
-    public const string DefaultAccessGroup = "group.org.trusttunnel.ui";
+    public const string DefaultAccessGroup = "group.org.spui.ui";
 
     private readonly IIosKeychainBridge _keychain;
     private readonly string _accessGroup;

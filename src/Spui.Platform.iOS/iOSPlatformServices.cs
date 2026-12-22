@@ -1,10 +1,10 @@
-using TrustTunnel.Core.Platform;
+using Spui.Core.Platform;
 
-namespace TrustTunnel.Platform.iOS;
+namespace Spui.Platform.iOS;
 
 public static class iOSAppPaths
 {
-    public const string AppGroupIdentifier = "group.org.trusttunnel.ui";
+    public const string AppGroupIdentifier = "group.org.spui.ui";
 
     public static AppPaths Create(string containerAppDataDir, string? sharedGroupDir = null)
     {
@@ -12,7 +12,7 @@ public static class iOSAppPaths
             ? sharedGroupDir
             : containerAppDataDir;
         if (string.IsNullOrWhiteSpace(root))
-            root = Path.Combine(Path.GetTempPath(), "TrustTunneliOS");
+            root = Path.Combine(Path.GetTempPath(), "SpuiiOS");
         return new AppPaths(root, Path.Combine(root, "embedded"));
     }
 }
@@ -32,7 +32,7 @@ public sealed class iOSStartupService : IStartupService
     public void SetEnabled(bool enabled) { }
 }
 
-/// <summary><c>tt://</c> URL scheme registration via <c>CFBundleURLTypes</c> in Info.plist.</summary>
+/// <summary><c>sar://</c> URL scheme registration via <c>CFBundleURLTypes</c> in Info.plist.</summary>
 public sealed class iOSProtocolService : IUrlProtocolService
 {
     public bool IsSupported => true;
@@ -41,23 +41,23 @@ public sealed class iOSProtocolService : IUrlProtocolService
     public void Unregister() { }
 }
 
-/// <summary>Status-only engine manager for the embedded TrustTunnel static framework.</summary>
+/// <summary>Status-only engine manager for the embedded Spui static framework.</summary>
 public sealed class iOSEmbeddedEngineManager : IEngineManager
 {
     private readonly string _version;
 
     public iOSEmbeddedEngineManager(string version = "embedded-1.0.0") => _version = version;
 
-    public string ExecutableFileName => "TrustTunnelEngine.xcframework";
-    public string? BundledExecutablePath => "embedded://TrustTunnelEngine.xcframework";
+    public string ExecutableFileName => "SpuiEngine.xcframework";
+    public string? BundledExecutablePath => "embedded://SpuiEngine.xcframework";
 
     public EngineInfo? Find(string? configuredPath = null) =>
-        new("embedded://TrustTunnelEngine.xcframework", "", _version, IsBundled: true);
+        new("embedded://SpuiEngine.xcframework", "", _version, IsBundled: true);
 
     public Task<EngineDownloadResult> DownloadLatestAsync(
         IProgress<(double Percent, string Status)>? progress = null,
         CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The TrustTunnel engine is embedded inside the iOS app extension.");
+        throw new NotSupportedException("The Spui engine is embedded inside the iOS app extension.");
 }
 
 public sealed class iOSTrafficMeter : ITrafficMeter

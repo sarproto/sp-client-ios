@@ -1,9 +1,9 @@
 using System.Text.Json;
-using TrustTunnel.Core.Models;
-using TrustTunnel.Core.Platform;
-using TrustTunnel.Core.Routing;
+using Spui.Core.Models;
+using Spui.Core.Platform;
+using Spui.Core.Routing;
 
-namespace TrustTunnel.Platform.iOS;
+namespace Spui.Platform.iOS;
 
 /// <summary>IPC payload passed to the <c>NEPacketTunnelProvider</c> extension via <c>NETunnelProviderProtocol.ProviderConfiguration</c>.</summary>
 public sealed class iOSPacketTunnelConfig

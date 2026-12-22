@@ -3,19 +3,19 @@ using CoreFoundation;
 using CoreGraphics;
 using Foundation;
 using NetworkExtension;
-using TrustTunnel.AppLogic;
-using TrustTunnel.Core.Models;
-using TrustTunnel.Core.Platform;
-using TrustTunnel.Core.State;
-using TrustTunnel.Core.Toml;
-using TrustTunnel.Core.Utils;
-using TrustTunnel.Platform.iOS;
-using TrustTunnel.Presentation;
-using TrustTunnel.Presentation.Services;
-using TrustTunnel.Presentation.ViewModels;
+using Spui.AppLogic;
+using Spui.Core.Models;
+using Spui.Core.Platform;
+using Spui.Core.State;
+using Spui.Core.Toml;
+using Spui.Core.Utils;
+using Spui.Platform.iOS;
+using Spui.Presentation;
+using Spui.Presentation.Services;
+using Spui.Presentation.ViewModels;
 using UIKit;
 
-namespace TrustTunnel.iOS.App;
+namespace Spui.iOS.App;
 
 public static class Application
 {
@@ -61,7 +61,7 @@ public sealed class AppDelegate : UIApplicationDelegate
     public override bool OpenUrl(UIApplication app, NSUrl url, NSDictionary options)
     {
         var text = url.AbsoluteString;
-        if (_main != null && !string.IsNullOrWhiteSpace(text) && text.StartsWith("tt://", StringComparison.OrdinalIgnoreCase))
+        if (_main != null && !string.IsNullOrWhiteSpace(text) && text.StartsWith("sar://", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
@@ -473,13 +473,13 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault() ?? new NETunnelProviderManager();
         var protocol = new NETunnelProviderProtocol
         {
-            ProviderBundleIdentifier = "org.trusttunnel.ui.ios.tunnel",
+            ProviderBundleIdentifier = "org.spui.ui.ios.tunnel",
             ServerAddress = config.Hostname,
             ProviderConfiguration = new NSDictionary<NSString, NSObject>(
                 new NSString("configJson"), new NSString(config.ToJson())),
         };
         manager.ProtocolConfiguration = protocol;
-        manager.LocalizedDescription = "TrustTunnel";
+        manager.LocalizedDescription = "Spui";
         manager.Enabled = true;
         await manager.SaveToPreferencesAsync();
         await manager.LoadFromPreferencesAsync();

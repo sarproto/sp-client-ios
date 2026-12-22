@@ -1,9 +1,9 @@
-using TrustTunnel.Core.Models;
-using TrustTunnel.Core.Platform;
-using TrustTunnel.Platform.iOS;
+using Spui.Core.Models;
+using Spui.Core.Platform;
+using Spui.Platform.iOS;
 using Xunit;
 
-namespace TrustTunnel.iOS.Tests;
+namespace Spui.iOS.Tests;
 
 public class iOSPlatformTests
 {
