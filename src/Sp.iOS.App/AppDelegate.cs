@@ -479,14 +479,15 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
             (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == extensionId)
             ?? new NETunnelProviderManager();
+        var providerConfiguration = new NSMutableDictionary<NSString, NSObject>();
+        providerConfiguration[new NSString("config")] = new NSString(config.Toml);
+        providerConfiguration[new NSString("appGroup")] = new NSString(appGroup);
+        providerConfiguration[new NSString("bundleIdentifier")] = new NSString(extensionId);
         var protocol = new NETunnelProviderProtocol
         {
             ProviderBundleIdentifier = extensionId,
             ServerAddress = config.Hostname,
-            ProviderConfiguration = new NSDictionary<NSString, NSObject>(
-                new NSString("config"), new NSString(config.Toml),
-                new NSString("appGroup"), new NSString(appGroup),
-                new NSString("bundleIdentifier"), new NSString(extensionId)),
+            ProviderConfiguration = providerConfiguration,
         };
         manager.ProtocolConfiguration = protocol;
         manager.LocalizedDescription = "Sp";
@@ -501,12 +502,12 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         {
             cancellationToken.ThrowIfCancellationRequested();
             var status = manager.Connection.Status;
-            if (status == NEVPNStatus.Connected)
+            if (status == NEVpnStatus.Connected)
             {
                 TunnelStateChanged?.Invoke(VpnSessionState.Connected, null);
                 return;
             }
-            if (status == NEVPNStatus.Invalid)
+            if (status == NEVpnStatus.Invalid)
                 throw new InvalidOperationException("The VPN configuration is invalid.");
             await Task.Delay(200, cancellationToken);
         }
