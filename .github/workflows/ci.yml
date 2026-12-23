@@ -48,7 +48,7 @@ jobs:
           dotnet build Sp.iOS.slnx -c Release --no-restore
           dotnet test Sp.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
 
-      - name: Select newest Xcode (Swift 6.3+ for module-selector interfaces)
+      - name: Select newest available Xcode
         shell: bash
         run: |
           set -euo pipefail
@@ -87,7 +87,7 @@ jobs:
           xcodebuild -version > "$RUNNER_TEMP/xcode-version.txt"
           xcode_ver="$(awk 'NR == 1 { print $2 }' "$RUNNER_TEMP/xcode-version.txt")"
           tpv_arg=""
-          if [[ "$xcode_ver" == 26.0* ]]; then
+          if [[ "$xcode_ver" == 26.* ]]; then
             tpv_arg="-p:IosTargetPlatformVersion=26.0"
           fi
 
