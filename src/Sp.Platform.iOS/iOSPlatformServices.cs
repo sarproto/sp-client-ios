@@ -1,10 +1,10 @@
-using Spui.Core.Platform;
+using Sp.Core.Platform;
 
-namespace Spui.Platform.iOS;
+namespace Sp.Platform.iOS;
 
 public static class iOSAppPaths
 {
-    public const string AppGroupIdentifier = "group.org.spui.ui";
+    public const string AppGroupIdentifier = "group.org.sp.ui";
 
     public static AppPaths Create(string containerAppDataDir, string? sharedGroupDir = null)
     {
@@ -12,7 +12,7 @@ public static class iOSAppPaths
             ? sharedGroupDir
             : containerAppDataDir;
         if (string.IsNullOrWhiteSpace(root))
-            root = Path.Combine(Path.GetTempPath(), "SpuiiOS");
+            root = Path.Combine(Path.GetTempPath(), "SpiOS");
         return new AppPaths(root, Path.Combine(root, "embedded"));
     }
 }
@@ -41,23 +41,23 @@ public sealed class iOSProtocolService : IUrlProtocolService
     public void Unregister() { }
 }
 
-/// <summary>Status-only engine manager for the embedded Spui static framework.</summary>
+/// <summary>Status-only engine manager for the embedded Sp static framework.</summary>
 public sealed class iOSEmbeddedEngineManager : IEngineManager
 {
     private readonly string _version;
 
     public iOSEmbeddedEngineManager(string version = "embedded-1.0.0") => _version = version;
 
-    public string ExecutableFileName => "SpuiEngine.xcframework";
-    public string? BundledExecutablePath => "embedded://SpuiEngine.xcframework";
+    public string ExecutableFileName => "SpEngine.xcframework";
+    public string? BundledExecutablePath => "embedded://SpEngine.xcframework";
 
     public EngineInfo? Find(string? configuredPath = null) =>
-        new("embedded://SpuiEngine.xcframework", "", _version, IsBundled: true);
+        new("embedded://SpEngine.xcframework", "", _version, IsBundled: true);
 
     public Task<EngineDownloadResult> DownloadLatestAsync(
         IProgress<(double Percent, string Status)>? progress = null,
         CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The Spui engine is embedded inside the iOS app extension.");
+        throw new NotSupportedException("The Sp engine is embedded inside the iOS app extension.");
 }
 
 public sealed class iOSTrafficMeter : ITrafficMeter

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>Spui Tunnel</string>
+    <string>Sp Tunnel</string>
     <key>CFBundleIdentifier</key>
-    <string>org.spui.ui.ios.tunnel</string>
+    <string>org.sp.ui.ios.tunnel</string>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key>

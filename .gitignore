@@ -17,7 +17,7 @@ TestResults/
 xcuserdata/
 DerivedData/
 *.ipa
-Spui.app/
+Sp.app/
 *.dSYM/
 *.zip
 *.mobileprovision

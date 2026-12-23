@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Spui</string>
+    <string>Sp</string>
     <key>CFBundleDisplayName</key>
-    <string>Spui</string>
+    <string>Sp</string>
     <key>CFBundleIdentifier</key>
-    <string>org.spui.ui.ios</string>
+    <string>org.sp.ui.ios</string>
     <key>CFBundleVersion</key>
     <string>2</string>
     <key>CFBundleShortVersionString</key>
@@ -18,10 +18,10 @@
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>Spui Deep Link</string>
+            <string>Sp Deep Link</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>tt</string>
+                <string>sar</string>
             </array>
         </dict>
     </array>

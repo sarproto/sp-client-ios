@@ -44,9 +44,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dotnet restore Spui.iOS.slnx
-          dotnet build Spui.iOS.slnx -c Release --no-restore
-          dotnet test Spui.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
+          dotnet restore Sp.iOS.slnx
+          dotnet build Sp.iOS.slnx -c Release --no-restore
+          dotnet test Sp.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
 
       - name: Select Xcode matching .NET iOS SDK
         shell: bash
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/sim artifacts/dev artifacts/payload/Payload
-          proj="src/Spui.iOS.App/Spui.iOS.App.csproj"
+          proj="src/Sp.iOS.App/Sp.iOS.App.csproj"
 
           xcodebuild -version > "$RUNNER_TEMP/xcode-version.txt"
           xcode_ver="$(awk 'NR == 1 { print $2 }' "$RUNNER_TEMP/xcode-version.txt")"
@@ -85,23 +85,23 @@ jobs:
           dotnet build "$proj" -c Release -r iossimulator-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -o artifacts/sim
           sim_app="$(find artifacts/sim -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$sim_app"
-          ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/spui-client-ios-simulator-arm64.zip
+          ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/sp-client-ios-simulator-arm64.zip
 
           dotnet build "$proj" -c Release -r ios-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -o artifacts/dev
           dev_app="$(find artifacts/dev -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$dev_app"
           cp -R "$dev_app" artifacts/payload/Payload/
-          (cd artifacts/payload && zip -ryq ../spui-client-ios-unsigned.ipa Payload)
+          (cd artifacts/payload && zip -ryq ../sp-client-ios-unsigned.ipa Payload)
 
-          (cd artifacts && shasum -a 256 spui-client-ios-simulator-arm64.zip spui-client-ios-unsigned.ipa > SHA256SUMS.txt)
+          (cd artifacts && shasum -a 256 sp-client-ios-simulator-arm64.zip sp-client-ios-unsigned.ipa > SHA256SUMS.txt)
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: spui-client-ios-builds
+          name: sp-client-ios-builds
           path: |
-            artifacts/spui-client-ios-simulator-arm64.zip
-            artifacts/spui-client-ios-unsigned.ipa
+            artifacts/sp-client-ios-simulator-arm64.zip
+            artifacts/sp-client-ios-unsigned.ipa
             artifacts/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -123,8 +123,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh release create "$TAG" \
-            artifacts/spui-client-ios-simulator-arm64.zip \
-            artifacts/spui-client-ios-unsigned.ipa \
+            artifacts/sp-client-ios-simulator-arm64.zip \
+            artifacts/sp-client-ios-unsigned.ipa \
             artifacts/SHA256SUMS.txt \
             --target "$SHA" \
             --title "iOS build ${{ github.run_number }}" \
@@ -140,9 +140,9 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           gh release create "$TAG" \
-            artifacts/spui-client-ios-simulator-arm64.zip \
-            artifacts/spui-client-ios-unsigned.ipa \
+            artifacts/sp-client-ios-simulator-arm64.zip \
+            artifacts/sp-client-ios-unsigned.ipa \
             artifacts/SHA256SUMS.txt \
             --target "$SHA" \
-            --title "Spui UI for iOS $TAG" \
+            --title "Sp UI for iOS $TAG" \
             --generate-notes

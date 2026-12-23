@@ -4,17 +4,17 @@
     <TargetPlatformVersion Condition="'$(IosTargetPlatformVersion)' != ''">$(IosTargetPlatformVersion)</TargetPlatformVersion>
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
-    <ApplicationId>org.spui.ui.ios</ApplicationId>
+    <ApplicationId>org.sp.ui.ios</ApplicationId>
     <ApplicationVersion>2</ApplicationVersion>
     <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
-    <RootNamespace>Spui.iOS.App</RootNamespace>
-    <AssemblyName>SpuiiOS</AssemblyName>
+    <RootNamespace>Sp.iOS.App</RootNamespace>
+    <AssemblyName>SpiOS</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\shared\src\Spui.Core\Spui.Core.csproj" />
-    <ProjectReference Include="..\..\shared\src\Spui.AppLogic\Spui.AppLogic.csproj" />
-    <ProjectReference Include="..\..\shared\src\Spui.Presentation\Spui.Presentation.csproj" />
-    <ProjectReference Include="..\Spui.Platform.iOS\Spui.Platform.iOS.csproj" />
+    <ProjectReference Include="..\..\shared\src\Sp.Core\Sp.Core.csproj" />
+    <ProjectReference Include="..\..\shared\src\Sp.AppLogic\Sp.AppLogic.csproj" />
+    <ProjectReference Include="..\..\shared\src\Sp.Presentation\Sp.Presentation.csproj" />
+    <ProjectReference Include="..\Sp.Platform.iOS\Sp.Platform.iOS.csproj" />
   </ItemGroup>
 </Project>

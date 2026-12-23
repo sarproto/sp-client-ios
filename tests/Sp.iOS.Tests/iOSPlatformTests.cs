@@ -1,9 +1,9 @@
-using Spui.Core.Models;
-using Spui.Core.Platform;
-using Spui.Platform.iOS;
+using Sp.Core.Models;
+using Sp.Core.Platform;
+using Sp.Platform.iOS;
 using Xunit;
 
-namespace Spui.iOS.Tests;
+namespace Sp.iOS.Tests;
 
 public class iOSPlatformTests
 {

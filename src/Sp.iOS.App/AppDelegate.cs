@@ -3,19 +3,19 @@ using CoreFoundation;
 using CoreGraphics;
 using Foundation;
 using NetworkExtension;
-using Spui.AppLogic;
-using Spui.Core.Models;
-using Spui.Core.Platform;
-using Spui.Core.State;
-using Spui.Core.Toml;
-using Spui.Core.Utils;
-using Spui.Platform.iOS;
-using Spui.Presentation;
-using Spui.Presentation.Services;
-using Spui.Presentation.ViewModels;
+using Sp.AppLogic;
+using Sp.Core.Models;
+using Sp.Core.Platform;
+using Sp.Core.State;
+using Sp.Core.Toml;
+using Sp.Core.Utils;
+using Sp.Platform.iOS;
+using Sp.Presentation;
+using Sp.Presentation.Services;
+using Sp.Presentation.ViewModels;
 using UIKit;
 
-namespace Spui.iOS.App;
+namespace Sp.iOS.App;
 
 public static class Application
 {
@@ -473,13 +473,13 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault() ?? new NETunnelProviderManager();
         var protocol = new NETunnelProviderProtocol
         {
-            ProviderBundleIdentifier = "org.spui.ui.ios.tunnel",
+            ProviderBundleIdentifier = "org.sp.ui.ios.tunnel",
             ServerAddress = config.Hostname,
             ProviderConfiguration = new NSDictionary<NSString, NSObject>(
                 new NSString("configJson"), new NSString(config.ToJson())),
         };
         manager.ProtocolConfiguration = protocol;
-        manager.LocalizedDescription = "Spui";
+        manager.LocalizedDescription = "Sp";
         manager.Enabled = true;
         await manager.SaveToPreferencesAsync();
         await manager.LoadFromPreferencesAsync();
