@@ -22,7 +22,7 @@ env:
 jobs:
   build-release:
     name: Build, test, package and release iOS client
-    runs-on: macos-15-intel
+    runs-on: macos-26
     permissions:
       contents: write
     steps:
@@ -48,7 +48,7 @@ jobs:
           dotnet build Sp.iOS.slnx -c Release --no-restore
           dotnet test Sp.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
 
-      - name: Select Xcode for packet tunnel SDK (Swift 6.4)
+      - name: Select newest Xcode (Swift 6.3+ for module-selector interfaces)
         shell: bash
         run: |
           set -euo pipefail
@@ -86,12 +86,12 @@ jobs:
 
           xcodebuild -version > "$RUNNER_TEMP/xcode-version.txt"
           xcode_ver="$(awk 'NR == 1 { print $2 }' "$RUNNER_TEMP/xcode-version.txt")"
-          tpv_arg=()
+          tpv_arg=""
           if [[ "$xcode_ver" == 26.0* ]]; then
-            tpv_arg=("-p:IosTargetPlatformVersion=26.0")
+            tpv_arg="-p:IosTargetPlatformVersion=26.0"
           fi
 
-          dotnet build "$proj" -c Release -r iossimulator-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -o artifacts/sim
+          dotnet build "$proj" -c Release -r iossimulator-arm64 $tpv_arg -p:EnableCodeSigning=false -o artifacts/sim
           sim_app="$(find artifacts/sim -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$sim_app"
           bash scripts/build-extension.sh Release iphonesimulator "$sim_app" arm64
@@ -100,7 +100,7 @@ jobs:
           test -f "$sim_app/PlugIns/SpTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
           ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/sp-client-ios-simulator-arm64.zip
 
-          dotnet build "$proj" -c Release -r ios-arm64 "${tpv_arg[@]}" -p:EnableCodeSigning=false -o artifacts/dev
+          dotnet build "$proj" -c Release -r ios-arm64 $tpv_arg -p:EnableCodeSigning=false -o artifacts/dev
           dev_app="$(find artifacts/dev -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$dev_app"
           bash scripts/build-extension.sh Release iphoneos "$dev_app" arm64
