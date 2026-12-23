@@ -61,7 +61,9 @@ public sealed class AppDelegate : UIApplicationDelegate
     public override bool OpenUrl(UIApplication app, NSUrl url, NSDictionary options)
     {
         var text = url.AbsoluteString;
-        if (_main != null && !string.IsNullOrWhiteSpace(text) && text.StartsWith("sar://", StringComparison.OrdinalIgnoreCase))
+        if (_main != null && !string.IsNullOrWhiteSpace(text) &&
+            (text.StartsWith("sar://", StringComparison.OrdinalIgnoreCase) ||
+             text.StartsWith("tt://", StringComparison.OrdinalIgnoreCase)))
         {
             try
             {
