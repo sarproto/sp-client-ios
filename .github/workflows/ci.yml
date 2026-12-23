@@ -91,7 +91,7 @@ jobs:
             tpv_arg="-p:IosTargetPlatformVersion=26.0"
           fi
 
-          dotnet build "$proj" -c Release -r iossimulator-arm64 $tpv_arg -p:EnableCodeSigning=false -o artifacts/sim
+          dotnet build "$proj" -c Release -r iossimulator-arm64 $tpv_arg -p:ValidateXcodeVersion=false -p:EnableCodeSigning=false -o artifacts/sim
           sim_app="$(find artifacts/sim -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$sim_app"
           bash scripts/build-extension.sh Release iphonesimulator "$sim_app" arm64
@@ -100,7 +100,7 @@ jobs:
           test -f "$sim_app/PlugIns/SpTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
           ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/sp-client-ios-simulator-arm64.zip
 
-          dotnet build "$proj" -c Release -r ios-arm64 $tpv_arg -p:EnableCodeSigning=false -o artifacts/dev
+          dotnet build "$proj" -c Release -r ios-arm64 $tpv_arg -p:ValidateXcodeVersion=false -p:EnableCodeSigning=false -o artifacts/dev
           dev_app="$(find artifacts/dev -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$dev_app"
           bash scripts/build-extension.sh Release iphoneos "$dev_app" arm64
