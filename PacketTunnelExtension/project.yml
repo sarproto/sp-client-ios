@@ -1,0 +1,39 @@
+name: SpTunnel
+options:
+  bundleIdPrefix: org.sp.ui
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targets:
+  SpTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: .
+        excludes:
+          - Info.plist
+          - PacketTunnelExtension.entitlements
+          - project.yml
+          - "*.xcodeproj"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.sp.ui.ios.tunnel
+        PRODUCT_NAME: SpTunnel
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        CODE_SIGN_ENTITLEMENTS: PacketTunnelExtension.entitlements
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    dependencies:
+      - framework: ../third_party/TrustTunnel/TrustTunnelClient.xcframework
+        embed: true
+      - framework: ../third_party/TrustTunnel/VpnClientFramework.xcframework
+        embed: true
+      - sdk: NetworkExtension.framework

@@ -8,12 +8,14 @@ A simple, kid-friendly **Sp** VPN client for iOS built around the shared portabl
 - `src/Sp.Platform.iOS` (`net10.0`) — portable, unit-tested iOS adapters:
   - `iOSAppPaths` — app container and App Group (`group.org.sp.ui`) paths;
   - `iOSSecretProtector` — AES-256-GCM envelope encryption backed by `IIosKeychainBridge` (App Group Keychain Sharing + legacy `plain1:` compatibility);
-  - `iOSVpnBackend` / `iOSVpnSession` / `iOSPacketTunnelConfig` — `NEPacketTunnelProvider` session state machine, MTU clamping for iOS, JSON IPC config, and `RoutingCompiler` split-tunneling;
+  - `iOSVpnBackend` / `iOSVpnSession` / `iOSPacketTunnelConfig` — `NEPacketTunnelProvider` session state machine, MTU clamping for iOS, full engine TOML + JSON diagnostics config, and `RoutingCompiler` split-tunneling;
   - `iOSPrivilegeService`, `iOSStartupService`, `iOSProtocolService`, `iOSEmbeddedEngineManager`, `iOSTrafficMeter`.
 - `src/Sp.iOS.App` (`net10.0-ios`) — native iOS UIKit head featuring:
   - `AppDelegate` — 3-tab UI (`Home`, `Servers`, `Settings`), animated breathing shield orb with haptic feedback (`UIImpactFeedbackGenerator`), one-tap **Turn On / Turn Off**, `sar://` deep-link handling, and `NETunnelProviderManager` bridge;
   - `Info.plist` (`CFBundleURLTypes` for `sar://`) and `Entitlements.plist` (App Group, Keychain Sharing, NetworkExtension packet-tunnel).
-- `PacketTunnelExtension/` — Swift `NEPacketTunnelProvider` template and `Info.plist`.
+- `PacketTunnelExtension/` — real Swift `NEPacketTunnelProvider` (`AGPacketTunnelProvider` from the official TrustTunnel Client 1.3.0 xcframework), XcodeGen project spec, `Info.plist`, and Network Extension/App Group entitlements;
+- `scripts/build-extension.sh` — builds `SpTunnel.appex` for `iphoneos` or `iphonesimulator` and embeds it into the app bundle with the vendored `TrustTunnelClient.xcframework` and `VpnClientFramework.xcframework`;
+- `third_party/TrustTunnel/TrustTunnelClient-ios-1.3.0.zip` — stripped official iOS SDK (Apache-2.0), unpacked automatically during extension build;
 - `tests/Sp.iOS.Tests` — unit tests for iOS adapters and packet tunnel lifecycle.
 
 ## Build and test
@@ -34,7 +36,8 @@ dotnet build src/Sp.iOS.App/Sp.iOS.App.csproj -c Release
 
 ## Notes
 
-- To complete packet forwarding inside `PacketTunnelExtension/PacketTunnelProvider.swift`, embed the compiled `SpEngine.xcframework` and connect it to `self.packetFlow`.
+- `scripts/build-extension.sh` requires `xcodegen` (`brew install xcodegen`) and embeds `SpTunnel.appex` plus the official dynamic frameworks into `Sp.app/PlugIns`. The CI macOS runner performs this automatically for both Simulator and device builds.
+- For real-device installation, sign both the app (`org.sp.ui.ios`) and extension (`org.sp.ui.ios.tunnel`) with a provisioning profile that includes the App Group `group.org.sp.ui` and Network Extension `packet-tunnel-provider` entitlement.
 - For remote GitHub Actions CI, push the updated `sp-client-shared` commit referenced by `shared/`.
 
 ## Installation

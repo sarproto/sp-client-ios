@@ -81,6 +81,10 @@ public class iOSPlatformTests
         Assert.Equal("general", bridge.LastConfig!.VpnMode);
         Assert.Contains("local.test", bridge.LastConfig.Exclusions);
         Assert.Equal(1400, bridge.LastConfig.Mtu); // clamped for iOS packet tunnel
+        Assert.Contains("[listener.tun]", bridge.LastConfig.Toml);
+        Assert.Contains("hostname = \"fi.example.com\"", bridge.LastConfig.Toml);
+        Assert.Contains("addresses = [\"203.0.113.30:443\"]", bridge.LastConfig.Toml);
+        Assert.Contains("mtu_size = 1400", bridge.LastConfig.Toml);
         Assert.Equal(4096, session.Traffic.BytesDown);
 
         await session.StopAsync();

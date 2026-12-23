@@ -469,33 +469,61 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
 
     public async Task StartTunnelAsync(iOSPacketTunnelConfig config, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(config.Toml))
+            throw new InvalidOperationException("Missing packet tunnel configuration.");
+        const string extensionId = "org.sp.ui.ios.tunnel";
+        const string appGroup = "group.org.sp.ui";
         var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
-        var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault() ?? new NETunnelProviderManager();
+        var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
+            (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == extensionId)
+            ?? new NETunnelProviderManager();
         var protocol = new NETunnelProviderProtocol
         {
-            ProviderBundleIdentifier = "org.sp.ui.ios.tunnel",
+            ProviderBundleIdentifier = extensionId,
             ServerAddress = config.Hostname,
             ProviderConfiguration = new NSDictionary<NSString, NSObject>(
-                new NSString("configJson"), new NSString(config.ToJson())),
+                new NSString("config"), new NSString(config.Toml),
+                new NSString("appGroup"), new NSString(appGroup),
+                new NSString("bundleIdentifier"), new NSString(extensionId)),
         };
         manager.ProtocolConfiguration = protocol;
         manager.LocalizedDescription = "Sp";
         manager.Enabled = true;
         await manager.SaveToPreferencesAsync();
         await manager.LoadFromPreferencesAsync();
-        if (!manager.Connection.StartVpnTunnel(out var error) && error != null)
-            throw new InvalidOperationException(error.LocalizedDescription);
-        TunnelStateChanged?.Invoke(VpnSessionState.Connected, null);
+        var started = manager.Connection.StartVpnTunnel(out var error);
+        if (!started)
+            throw new InvalidOperationException(error?.LocalizedDescription ?? "Could not start the VPN tunnel.");
+        var deadline = DateTime.UtcNow.AddSeconds(45);
+        while (DateTime.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var status = manager.Connection.Status;
+            if (status == NEVPNStatus.Connected)
+            {
+                TunnelStateChanged?.Invoke(VpnSessionState.Connected, null);
+                return;
+            }
+            if (status == NEVPNStatus.Invalid)
+                throw new InvalidOperationException("The VPN configuration is invalid.");
+            await Task.Delay(200, cancellationToken);
+        }
+        manager.Connection.StopVpnTunnel();
+        throw new TimeoutException("The VPN tunnel did not connect within 45 seconds.");
     }
 
-    public Task StopTunnelAsync(TimeSpan timeout)
+    public async Task StopTunnelAsync(TimeSpan timeout)
     {
-        NETunnelProviderManager.LoadAllFromPreferences((managers, _) =>
+        try
         {
-            managers?.OfType<NETunnelProviderManager>().FirstOrDefault()?.Connection.StopVpnTunnel();
-        });
+            var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
+            var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
+                (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == "org.sp.ui.ios.tunnel")
+                ?? managers.OfType<NETunnelProviderManager>().FirstOrDefault();
+            manager?.Connection.StopVpnTunnel();
+        }
+        catch { /* best effort */ }
         TunnelStateChanged?.Invoke(VpnSessionState.Stopped, null);
-        return Task.CompletedTask;
     }
 
     public VpnTrafficCounters ReadCounters() => new();

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Sp.Core.Models;
 using Sp.Core.Platform;
 using Sp.Core.Routing;
+using Sp.Core.Toml;
 
 namespace Sp.Platform.iOS;
 
@@ -24,10 +25,15 @@ public sealed class iOSPacketTunnelConfig
     public List<string> DnsUpstreams { get; set; } = [];
     public string VpnMode { get; set; } = "general";
     public List<string> Exclusions { get; set; } = [];
+    public string Toml { get; set; } = "";
 
     public static iOSPacketTunnelConfig FromRequest(VpnSessionRequest request)
     {
         var plan = RoutingCompiler.Compile(request.Rules, request.Routing);
+        var settings = request.Settings.Clone();
+        settings.TunMtu = Math.Min(settings.TunMtu, 1400);
+        var engine = ClientConfigWriter.Build(request.Profile, settings, ConnectionMode.Tun, 10809,
+            plan.VpnMode, plan.Exclusions);
         return new iOSPacketTunnelConfig
         {
             ProfileId = request.Profile.Id.ToString(),
@@ -39,13 +45,14 @@ public sealed class iOSPacketTunnelConfig
             UpstreamProtocol = request.Profile.Endpoint.UpstreamProtocol.ToConfigValue(),
             TlsProfile = request.Profile.Endpoint.TlsProfile.ToConfigValue(),
             AntiDpi = request.Profile.Endpoint.AntiDpi,
-            PostQuantum = request.Settings.PostQuantum,
-            Mtu = Math.Min(request.Settings.TunMtu, 1400),
-            AllowIpv6 = request.Settings.TunAllowIpv6,
-            KillSwitch = request.Settings.KillSwitch,
+            PostQuantum = settings.PostQuantum,
+            Mtu = settings.TunMtu,
+            AllowIpv6 = settings.TunAllowIpv6,
+            KillSwitch = settings.KillSwitch,
             DnsUpstreams = [.. request.Profile.Endpoint.DnsUpstreams],
             VpnMode = plan.VpnMode,
             Exclusions = [.. plan.Exclusions],
+            Toml = engine.Toml,
         };
     }
 

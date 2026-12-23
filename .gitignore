@@ -20,5 +20,6 @@ DerivedData/
 Sp.app/
 *.dSYM/
 *.zip
+!third_party/TrustTunnel/TrustTunnelClient-ios-1.3.0.zip
 *.mobileprovision
 *.p12
