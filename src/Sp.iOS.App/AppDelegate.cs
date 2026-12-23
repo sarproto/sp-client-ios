@@ -479,10 +479,9 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
             (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == extensionId)
             ?? new NETunnelProviderManager();
-        var providerConfiguration = new NSMutableDictionary<NSString, NSObject>();
-        providerConfiguration[new NSString("config")] = new NSString(config.Toml);
-        providerConfiguration[new NSString("appGroup")] = new NSString(appGroup);
-        providerConfiguration[new NSString("bundleIdentifier")] = new NSString(extensionId);
+        var providerConfiguration = new NSDictionary<NSString, NSObject>(
+            new NSString[] { new NSString("config"), new NSString("appGroup"), new NSString("bundleIdentifier") },
+            new NSObject[] { new NSString(config.Toml), new NSString(appGroup), new NSString(extensionId) });
         var protocol = new NETunnelProviderProtocol
         {
             ProviderBundleIdentifier = extensionId,
