@@ -22,6 +22,20 @@ VENDOR="$ROOT/third_party/TrustTunnel"
 if [ ! -d "$VENDOR/TrustTunnelClient.xcframework" ] || [ ! -d "$VENDOR/VpnClientFramework.xcframework" ]; then
     unzip -q -o "$VENDOR/TrustTunnelClient-ios-1.3.0.zip" -d "$VENDOR"
 fi
+# The vendor SDK 1.3.0 was built with Swift 6.4, which prints module selectors
+# (Module::Type) in its textual swiftinterfaces. Xcode 26.3 (Swift 6.2) on the
+# Intel macOS runner cannot parse that syntax, but every selector used here is
+# unambiguous and has an equivalent legacy spelling.
+python3 - "$VENDOR" <<'PY'
+import pathlib, re, sys
+vendor = pathlib.Path(sys.argv[1])
+for path in vendor.rglob("*.swiftinterface"):
+    text = path.read_text(encoding="utf-8")
+    text = text.replace("TrustTunnelClient::Logger.TrustTunnelClient::LogLevel", "Logger.LogLevel")
+    text = text.replace("TrustTunnelClient::Logger.TrustTunnelClient::Callback", "Logger.Callback")
+    text = re.sub(r"\b(?:Swift|Foundation|NetworkExtension|ObjectiveC|TrustTunnelClient)::", "", text)
+    path.write_text(text, encoding="utf-8")
+PY
 
 BUILD_DIR="$(mktemp -d)"
 cleanup() {
