@@ -10,5 +10,9 @@
     <array>
         <string>group.org.sp.ui</string>
     </array>
+    <key>keychain-access-groups</key>
+    <array>
+        <string>$(AppIdentifierPrefix)group.org.sp.ui</string>
+    </array>
 </dict>
 </plist>

@@ -5,11 +5,16 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>org.sp.ui.ios</ApplicationId>
-    <ApplicationVersion>2</ApplicationVersion>
-    <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
     <RootNamespace>Sp.iOS.App</RootNamespace>
     <AssemblyName>SpiOS</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ImageAsset Include="Assets.xcassets\**\*" Visible="false" />
+    <InterfaceDefinition Include="LaunchScreen.storyboard" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\shared\src\Sp.Core\Sp.Core.csproj" />

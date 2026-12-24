@@ -31,7 +31,7 @@ public sealed class iOSPacketTunnelConfig
     {
         var plan = RoutingCompiler.Compile(request.Rules, request.Routing);
         var settings = request.Settings.Clone();
-        settings.TunMtu = Math.Min(settings.TunMtu, 1400);
+        settings.TunMtu = Math.Clamp(settings.TunMtu, 576, 1400);
         var engine = ClientConfigWriter.Build(request.Profile, settings, ConnectionMode.Tun, 10809,
             plan.VpnMode, plan.Exclusions);
         return new iOSPacketTunnelConfig
@@ -72,6 +72,8 @@ public interface IIosTunnelBridge
 public sealed class iOSVpnBackend : IVpnBackend
 {
     private readonly IIosTunnelBridge _bridge;
+
+    public bool SupportsProxyMode => false;
 
     public iOSVpnBackend(IIosTunnelBridge bridge) => _bridge = bridge;
 

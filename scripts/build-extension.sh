@@ -70,4 +70,11 @@ mkdir -p "$APP/PlugIns"
 rm -rf "$APP/PlugIns/SpTunnel.appex"
 cp -R "$EXTENSION" "$APP/PlugIns/SpTunnel.appex"
 
+if [ -x /usr/libexec/PlistBuddy ] && [ -f "$APP/Info.plist" ] && [ -f "$APP/PlugIns/SpTunnel.appex/Info.plist" ]; then
+    APP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" 2>/dev/null || true)"
+    APP_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist" 2>/dev/null || true)"
+    [ -n "$APP_VER" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VER" "$APP/PlugIns/SpTunnel.appex/Info.plist" || true
+    [ -n "$APP_BUILD" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_BUILD" "$APP/PlugIns/SpTunnel.appex/Info.plist" || true
+fi
+
 echo "Embedded SpTunnel.appex into $APP/PlugIns"

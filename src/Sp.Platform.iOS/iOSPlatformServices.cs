@@ -46,13 +46,13 @@ public sealed class iOSEmbeddedEngineManager : IEngineManager
 {
     private readonly string _version;
 
-    public iOSEmbeddedEngineManager(string version = "embedded-1.0.0") => _version = version;
+    public iOSEmbeddedEngineManager(string version = "1.3.0") => _version = version;
 
-    public string ExecutableFileName => "SpEngine.xcframework";
-    public string? BundledExecutablePath => "embedded://SpEngine.xcframework";
+    public string ExecutableFileName => "TrustTunnelClient.xcframework";
+    public string? BundledExecutablePath => "embedded://TrustTunnelClient.xcframework";
 
     public EngineInfo? Find(string? configuredPath = null) =>
-        new("embedded://SpEngine.xcframework", "", _version, IsBundled: true);
+        new("embedded://TrustTunnelClient.xcframework", "", _version, IsBundled: true);
 
     public Task<EngineDownloadResult> DownloadLatestAsync(
         IProgress<(double Percent, string Status)>? progress = null,

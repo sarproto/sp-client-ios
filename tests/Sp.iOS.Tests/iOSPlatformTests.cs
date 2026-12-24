@@ -50,6 +50,7 @@ public class iOSPlatformTests
     {
         var bridge = new FakeIosTunnelBridge();
         var backend = new iOSVpnBackend(bridge);
+        Assert.False(backend.SupportsProxyMode);
         var request = new VpnSessionRequest
         {
             Profile = new Profile
@@ -106,5 +107,15 @@ public class iOSPlatformTests
 
         var meter = new iOSTrafficMeter(() => (900, 450));
         Assert.Equal(new AdapterCounters(900, 450), meter.Read("utun0"));
+
+        var lowMtu = iOSPacketTunnelConfig.FromRequest(new VpnSessionRequest
+        {
+            Profile = new Profile { Name = "Low", Endpoint = new EndpointConfig { Hostname = "h.test", Addresses = ["1.2.3.4:443"] } },
+            Settings = new AppSettings { TunMtu = 200 },
+            Mode = ConnectionMode.Tun,
+            Rules = [],
+            Routing = new RoutingSettings(),
+        });
+        Assert.Equal(576, lowMtu.Mtu);
     }
 }

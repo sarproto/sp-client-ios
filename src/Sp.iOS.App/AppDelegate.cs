@@ -3,6 +3,7 @@ using CoreFoundation;
 using CoreGraphics;
 using Foundation;
 using NetworkExtension;
+using Security;
 using Sp.AppLogic;
 using Sp.Core.Models;
 using Sp.Core.Platform;
@@ -33,17 +34,16 @@ public sealed class AppDelegate : UIApplicationDelegate
         Window = new UIWindow(UIScreen.MainScreen.Bounds);
         _main = CreateMainViewModel();
 
-        // Ultra-minimal icon-only tab bar (centered SF Symbols, no text labels)
         var tabs = new UITabBarController();
         tabs.TabBar.TintColor = UIColor.FromRGB(91, 141, 239);
         tabs.TabBar.UnselectedItemTintColor = UIColor.FromRGB(118, 136, 166);
         tabs.ViewControllers =
         [
-            new HomeViewController(_main) { TabBarItem = MakeIconTab("shield.fill", 0) },
-            new ServersViewController(_main) { TabBarItem = MakeIconTab("globe", 1) },
-            new RoutingViewController(_main) { TabBarItem = MakeIconTab("arrow.triangle.branch", 2) },
-            new LogsViewController(_main) { TabBarItem = MakeIconTab("text.alignleft", 3) },
-            new SettingsViewController(_main) { TabBarItem = MakeIconTab("gearshape.fill", 4) },
+            new HomeViewController(_main) { TabBarItem = MakeIconTab("shield.fill", 0, UiContract.GetSection("dashboard").Title) },
+            new ServersViewController(_main) { TabBarItem = MakeIconTab("globe", 1, UiContract.GetSection("servers").Title) },
+            new RoutingViewController(_main) { TabBarItem = MakeIconTab("arrow.triangle.branch", 2, UiContract.GetSection("routing").Title) },
+            new LogsViewController(_main) { TabBarItem = MakeIconTab("text.alignleft", 3, UiContract.GetSection("logs").Title) },
+            new SettingsViewController(_main) { TabBarItem = MakeIconTab("gearshape.fill", 4, UiContract.GetSection("settings").Title) },
         ];
 
         Window.RootViewController = tabs;
@@ -51,10 +51,13 @@ public sealed class AppDelegate : UIApplicationDelegate
         return true;
     }
 
-    private static UITabBarItem MakeIconTab(string sfSymbol, int tag)
+    private static UITabBarItem MakeIconTab(string sfSymbol, int tag, string accessibilityLabel)
     {
-        var item = new UITabBarItem(null, UIImage.GetSystemImage(sfSymbol), tag);
-        item.ImageInsets = new UIEdgeInsets(6, 0, -6, 0);
+        var item = new UITabBarItem(null, UIImage.GetSystemImage(sfSymbol), tag)
+        {
+            AccessibilityLabel = accessibilityLabel,
+            ImageInsets = new UIEdgeInsets(6, 0, -6, 0),
+        };
         return item;
     }
 
@@ -71,7 +74,11 @@ public sealed class AppDelegate : UIApplicationDelegate
                 _ = _main.Servers.ApplyImportAsync(result);
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                new iOSDialogService().Info("Import error", Humanize.FriendlyError(ex.Message));
+                return false;
+            }
         }
         return false;
     }
@@ -84,7 +91,7 @@ public sealed class AppDelegate : UIApplicationDelegate
         paths.EnsureRoot();
         AppLog.Configure(paths);
 
-        var state = new AppState(paths, new iOSSecretProtector());
+        var state = new AppState(paths, new iOSSecretProtector(new IosKeychainBridge()));
         var backend = new iOSVpnBackend(new NetworkExtensionBridge());
         var dispatcher = new iOSUiDispatcher();
         var connection = new ConnectionController(state, backend, paths,
@@ -111,9 +118,89 @@ public sealed class AppDelegate : UIApplicationDelegate
     }
 }
 
+/// <summary>Persistent iOS Keychain bridge with safe fallback for unsigned Simulator builds.</summary>
+internal sealed class IosKeychainBridge : IIosKeychainBridge
+{
+    private readonly Dictionary<string, string> _fallback = new();
+    private readonly object _lock = new();
+
+    public void Save(string service, string account, string accessGroup, string value)
+    {
+        lock (_lock)
+        {
+            var data = NSData.FromString(value, NSStringEncoding.UTF8);
+            if (!TryUpsert(service, account, accessGroup, data) &&
+                !TryUpsert(service, account, accessGroup: null, data))
+            {
+                _fallback[$"{accessGroup}:{service}:{account}"] = value;
+            }
+        }
+    }
+
+    public string? Load(string service, string account, string accessGroup)
+    {
+        lock (_lock)
+        {
+            var result = TryQuery(service, account, accessGroup) ?? TryQuery(service, account, accessGroup: null);
+            if (result != null) return result;
+            return _fallback.TryGetValue($"{accessGroup}:{service}:{account}", out var val) ? val : null;
+        }
+    }
+
+    private static bool TryUpsert(string service, string account, string? accessGroup, NSData data)
+    {
+        try
+        {
+            var query = new SecRecord(SecKind.GenericPassword)
+            {
+                Service = service,
+                Account = account,
+            };
+            if (!string.IsNullOrEmpty(accessGroup)) query.AccessGroup = accessGroup;
+
+            var status = SecKeyChain.QueryAsData(query, false, out _);
+            if (status == SecStatusCode.Success)
+            {
+                var attrs = new SecRecord(SecKind.GenericPassword) { ValueData = data };
+                return SecKeyChain.Update(query, attrs) == SecStatusCode.Success;
+            }
+
+            query.ValueData = data;
+            query.Accessible = SecAccessible.AfterFirstUnlockThisDeviceOnly;
+            return SecKeyChain.Add(query) == SecStatusCode.Success;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? TryQuery(string service, string account, string? accessGroup)
+    {
+        try
+        {
+            var query = new SecRecord(SecKind.GenericPassword)
+            {
+                Service = service,
+                Account = account,
+            };
+            if (!string.IsNullOrEmpty(accessGroup)) query.AccessGroup = accessGroup;
+
+            var data = SecKeyChain.QueryAsData(query, false, out var status);
+            if (status == SecStatusCode.Success && data != null)
+                return NSString.FromData(data, NSStringEncoding.UTF8)?.ToString();
+        }
+        catch
+        {
+            // unsigned Simulator without keychain entitlements falls through
+        }
+        return null;
+    }
+}
+
 /// <summary>
-/// Ultra-minimal icon-first Home screen with CADisplayLink-driven 3 counter-rotating CAShapeLayer
-/// orbital arcs, breathing radial aurora, subtle particle emitter when connected, spring tap &amp; haptics.
+/// Minimal icon-first Home screen with CADisplayLink-driven orbital arcs,
+/// breathing halo, spring tap, haptics, and VoiceOver labels.
 /// </summary>
 public sealed class HomeViewController(MainViewModel main) : UIViewController
 {
@@ -128,23 +215,23 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
     private readonly CAShapeLayer _arc3 = new();
     private readonly UIImpactFeedbackGenerator _haptics = new(UIImpactFeedbackStyle.Medium);
     private CADisplayLink? _displayLink;
+    private NSObject? _bgObserver;
+    private NSObject? _fgObserver;
     private double _angle;
 
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
-        View!.BackgroundColor = UIColor.FromRGB(8, 12, 21);
+        ApplyTheme();
 
-        // Top floating server capsule
         _serverChip.TranslatesAutoresizingMaskIntoConstraints = false;
         _serverChip.Layer.CornerRadius = 20;
-        _serverChip.BackgroundColor = UIColor.FromRGBA(20, 30, 51, 200);
         _serverChip.SetTitleColor(UIColor.White, UIControlState.Normal);
         _serverChip.ContentEdgeInsets = new UIEdgeInsets(10, 18, 10, 18);
+        _serverChip.AccessibilityLabel = "Select server";
         _serverChip.TouchUpInside += (_, _) => { if (TabBarController != null) TabBarController.SelectedIndex = 1; };
-        View.AddSubview(_serverChip);
+        View!.AddSubview(_serverChip);
 
-        // Center 60fps orbital stage
         var stage = new UIView { TranslatesAutoresizingMaskIntoConstraints = false };
         View.AddSubview(stage);
 
@@ -164,6 +251,7 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         _orb.Layer.CornerRadius = 68;
         _orb.TitleLabel!.Font = UIFont.BoldSystemFontOfSize(44);
         _orb.SetTitleColor(UIColor.White, UIControlState.Normal);
+        _orb.AccessibilityLabel = main.Dashboard.FriendlyConnectLabel;
         _orb.TouchUpInside += OnToggle;
         stage.AddSubview(_orb);
 
@@ -205,8 +293,53 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         ]);
 
         main.Dashboard.PropertyChanged += (_, _) => InvokeOnMainThread(Refresh);
+        main.Settings.PropertyChanged += (_, _) => InvokeOnMainThread(ApplyTheme);
         StartAnimations();
+        _bgObserver = NSNotificationCenter.DefaultCenter.AddObserver(UIApplication.DidEnterBackgroundNotification, _ =>
+        {
+            if (_displayLink != null) _displayLink.Paused = true;
+        });
+        _fgObserver = NSNotificationCenter.DefaultCenter.AddObserver(UIApplication.WillEnterForegroundNotification, _ =>
+        {
+            if (_displayLink != null) _displayLink.Paused = false;
+        });
         Refresh();
+    }
+
+    public override void ViewWillAppear(bool animated)
+    {
+        base.ViewWillAppear(animated);
+        ApplyTheme();
+        if (_displayLink != null) _displayLink.Paused = false;
+    }
+
+    public override void ViewWillDisappear(bool animated)
+    {
+        base.ViewWillDisappear(animated);
+        if (_displayLink != null) _displayLink.Paused = true;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _displayLink?.Invalidate();
+            _displayLink?.Dispose();
+            _displayLink = null;
+            if (_bgObserver != null) NSNotificationCenter.DefaultCenter.RemoveObserver(_bgObserver);
+            if (_fgObserver != null) NSNotificationCenter.DefaultCenter.RemoveObserver(_fgObserver);
+            _bgObserver = null;
+            _fgObserver = null;
+        }
+        base.Dispose(disposing);
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
+        View!.BackgroundColor = dark ? UIColor.FromRGB(8, 12, 21) : UIColor.FromRGB(238, 243, 251);
+        _serverChip.BackgroundColor = dark ? UIColor.FromRGBA(20, 30, 51, 200) : UIColor.FromRGBA(255, 255, 255, 230);
+        _serverChip.SetTitleColor(dark ? UIColor.White : UIColor.FromRGB(14, 25, 45), UIControlState.Normal);
     }
 
     private static void ConfigureArc(CAShapeLayer layer, nfloat center, nfloat radius, float width, float strokeEnd)
@@ -227,6 +360,7 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         pulse.Duration = 1.9;
         pulse.AutoReverses = true;
         pulse.RepeatCount = float.MaxValue;
+        pulse.RemovedOnCompletion = false;
         pulse.TimingFunction = CAMediaTimingFunction.FromName(CAMediaTimingFunction.EaseInEaseOut);
         _halo.Layer.AddAnimation(pulse, "breath");
 
@@ -266,6 +400,7 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
     private void Refresh()
     {
         var d = main.Dashboard;
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
         _serverChip.Hidden = !d.HasProfile;
         _serverChip.SetTitle($"{d.CurrentName}  ⌄", UIControlState.Normal);
 
@@ -280,6 +415,7 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
             };
 
         _orb.SetTitle(symbol, UIControlState.Normal);
+        _orb.AccessibilityLabel = d.FriendlyConnectLabel;
         UIView.Animate(0.32, 0, UIViewAnimationOptions.CurveEaseOut, () =>
         {
             _orb.BackgroundColor = c1;
@@ -293,7 +429,9 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
         _arc3.StrokeColor = c1.CGColor;
         CATransaction.Commit();
         _statusTitle.Text = d.HeroTitle;
-        _statusTitle.TextColor = d.IsConnected ? c1 : d.HasError ? c1 : UIColor.White;
+        _statusTitle.TextColor = d.IsConnected || d.HasError
+            ? c1
+            : (dark ? UIColor.White : UIColor.FromRGB(14, 25, 45));
         _statusHint.Text = d.HeroHint;
         _pasteButton.Hidden = d.HasProfile;
     }
@@ -301,41 +439,57 @@ public sealed class HomeViewController(MainViewModel main) : UIViewController
 
 public sealed class ServersViewController(MainViewModel main) : UITableViewController
 {
-    private readonly UIButton _pasteButton = new(UIButtonType.System);
     private readonly UILabel _emptyLabel = new();
 
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
-        TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
         TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
-        TableView.ContentInset = new UIEdgeInsets(64, 0, 0, 0);
-        main.Servers.Items.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
 
-        _pasteButton.TranslatesAutoresizingMaskIntoConstraints = false;
-        _pasteButton.SetTitle(UiContract.Texts.PasteLink, UIControlState.Normal);
-        _pasteButton.SetTitleColor(UIColor.White, UIControlState.Normal);
-        _pasteButton.BackgroundColor = UIColor.FromRGB(91, 141, 239);
-        _pasteButton.Layer.CornerRadius = 20;
-        _pasteButton.ContentEdgeInsets = new UIEdgeInsets(9, 20, 9, 20);
-        _pasteButton.TouchUpInside += (_, _) => main.Servers.ImportClipboardCommand.Execute(null);
-        View.AddSubview(_pasteButton);
+        var header = new UIView(new CGRect(0, 0, View!.Bounds.Width, 68));
+        var pasteButton = new UIButton(UIButtonType.System)
+        {
+            TranslatesAutoresizingMaskIntoConstraints = false,
+        };
+        pasteButton.SetTitle(UiContract.Texts.PasteLink, UIControlState.Normal);
+        pasteButton.SetTitleColor(UIColor.White, UIControlState.Normal);
+        pasteButton.BackgroundColor = UIColor.FromRGB(91, 141, 239);
+        pasteButton.Layer.CornerRadius = 20;
+        pasteButton.ContentEdgeInsets = new UIEdgeInsets(9, 20, 9, 20);
+        pasteButton.TouchUpInside += (_, _) => main.Servers.ImportClipboardCommand.Execute(null);
+        header.AddSubview(pasteButton);
+        NSLayoutConstraint.ActivateConstraints([
+            pasteButton.CenterXAnchor.ConstraintEqualTo(header.CenterXAnchor),
+            pasteButton.CenterYAnchor.ConstraintEqualTo(header.CenterYAnchor),
+        ]);
+        TableView.TableHeaderView = header;
 
-        _emptyLabel.TranslatesAutoresizingMaskIntoConstraints = false;
         _emptyLabel.Text = UiContract.Texts.EmptyServers + "\n" + UiContract.Texts.EmptyServersHint;
         _emptyLabel.TextColor = UIColor.FromRGB(118, 136, 166);
         _emptyLabel.TextAlignment = UITextAlignment.Center;
         _emptyLabel.Lines = 0;
-        View.AddSubview(_emptyLabel);
+        TableView.BackgroundView = _emptyLabel;
 
-        NSLayoutConstraint.ActivateConstraints([
-            _pasteButton.TopAnchor.ConstraintEqualTo(View.SafeAreaLayoutGuide.TopAnchor, 8),
-            _pasteButton.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
-            _emptyLabel.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
-            _emptyLabel.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor, -40),
-            _emptyLabel.LeadingAnchor.ConstraintEqualTo(View.LeadingAnchor, 28),
-            _emptyLabel.TrailingAnchor.ConstraintEqualTo(View.TrailingAnchor, -28),
-        ]);
+        main.Servers.Items.CollectionChanged += (_, _) => InvokeOnMainThread(() =>
+        {
+            _emptyLabel.Hidden = main.Servers.Items.Count > 0;
+            TableView.ReloadData();
+        });
+        ApplyTheme();
+    }
+
+    public override void ViewWillAppear(bool animated)
+    {
+        base.ViewWillAppear(animated);
+        ApplyTheme();
+        _emptyLabel.Hidden = main.Servers.Items.Count > 0;
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
+        TableView.BackgroundColor = dark ? UIColor.FromRGB(8, 12, 21) : UIColor.FromRGB(238, 243, 251);
+        TableView.ReloadData();
     }
 
     public override nint RowsInSection(UITableView tableView, nint section) => main.Servers.Items.Count;
@@ -344,9 +498,10 @@ public sealed class ServersViewController(MainViewModel main) : UITableViewContr
     {
         var cell = tableView.DequeueReusableCell("server") ?? new UITableViewCell(UITableViewCellStyle.Default, "server");
         var item = main.Servers.Items[indexPath.Row];
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
         cell.BackgroundColor = UIColor.Clear;
         cell.TextLabel!.Text = item.HasPing ? $"{item.Name}   ● {item.PingText}" : item.Name;
-        cell.TextLabel.TextColor = UIColor.White;
+        cell.TextLabel.TextColor = dark ? UIColor.White : UIColor.FromRGB(14, 25, 45);
         cell.Accessory = item.IsActive ? UITableViewCellAccessory.Checkmark : UITableViewCellAccessory.None;
         return cell;
     }
@@ -357,51 +512,99 @@ public sealed class ServersViewController(MainViewModel main) : UITableViewContr
         if (TabBarController != null) TabBarController.SelectedIndex = 0;
     }
 
-    public override void ViewWillAppear(bool animated)
+    public override bool CanEditRow(UITableView tableView, NSIndexPath indexPath) => true;
+
+    public override void CommitEditingStyle(UITableView tableView, UITableViewCellEditingStyle editingStyle, NSIndexPath indexPath)
     {
-        base.ViewWillAppear(animated);
-        _emptyLabel.Hidden = main.Servers.Items.Count > 0;
+        if (editingStyle == UITableViewCellEditingStyle.Delete && indexPath.Row < main.Servers.Items.Count)
+        {
+            var item = main.Servers.Items[indexPath.Row];
+            main.Servers.DeleteCommand.Execute(item);
+        }
     }
 }
 
 public sealed class SettingsViewController(MainViewModel main) : UIViewController
 {
+    private readonly UIButton _themeBtn = new(UIButtonType.System);
+    private readonly UIButton _killBtn = new(UIButtonType.System);
+    private readonly UILabel _engineLabel = new();
+    private readonly UILabel _versionLabel = new();
+
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
-        View!.BackgroundColor = UIColor.FromRGB(8, 12, 21);
-        var mode = new UIButton(UIButtonType.System)
-        {
-            TranslatesAutoresizingMaskIntoConstraints = false,
-        };
-        mode.SetTitleColor(UIColor.White, UIControlState.Normal);
-        mode.BackgroundColor = UIColor.FromRGBA(20, 30, 51, 200);
-        mode.Layer.CornerRadius = 22;
-        mode.ContentEdgeInsets = new UIEdgeInsets(10, 20, 10, 20);
-        void SyncMode() => mode.SetTitle($"Mode: {main.Dashboard.FriendlyModeTitle}", UIControlState.Normal);
-        SyncMode();
-        mode.TouchUpInside += (_, _) =>
-        {
-            var next = main.Dashboard.IsTunMode ? ConnectionMode.Proxy : ConnectionMode.Tun;
-            main.Dashboard.SetModeCommand.Execute(next);
-            SyncMode();
-        };
-        View.AddSubview(mode);
 
-        var ver = new UILabel
+        var stack = new UIStackView
         {
-            Text = main.Settings.Version,
-            TextColor = UIColor.FromRGB(118, 136, 166),
-            TextAlignment = UITextAlignment.Center,
+            Axis = UILayoutConstraintAxis.Vertical,
+            Spacing = 14,
+            Alignment = UIStackViewAlignment.Fill,
             TranslatesAutoresizingMaskIntoConstraints = false,
         };
-        View.AddSubview(ver);
+
+        ConfigureButton(_themeBtn, () =>
+        {
+            var nextDark = main.Settings.ThemeIndex == (int)AppTheme.Light;
+            main.Settings.ThemeIndex = nextDark ? (int)AppTheme.Dark : (int)AppTheme.Light;
+            ApplyTheme();
+        });
+        ConfigureButton(_killBtn, () =>
+        {
+            main.Settings.KillSwitch = !main.Settings.KillSwitch;
+            ApplyTheme();
+        });
+
+        _engineLabel.TextColor = UIColor.FromRGB(118, 136, 166);
+        _engineLabel.TextAlignment = UITextAlignment.Center;
+        _engineLabel.Font = UIFont.SystemFontOfSize(12);
+        _engineLabel.Text = $"Engine: TrustTunnelClient.xcframework {main.Settings.EngineVersion}";
+
+        _versionLabel.TextColor = UIColor.FromRGB(118, 136, 166);
+        _versionLabel.TextAlignment = UITextAlignment.Center;
+        _versionLabel.Font = UIFont.SystemFontOfSize(12);
+        _versionLabel.Text = main.Settings.Version;
+
+        stack.AddArrangedSubview(_themeBtn);
+        stack.AddArrangedSubview(_killBtn);
+        stack.AddArrangedSubview(_engineLabel);
+        stack.AddArrangedSubview(_versionLabel);
+        View!.AddSubview(stack);
+
         NSLayoutConstraint.ActivateConstraints([
-            mode.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
-            mode.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor, -30),
-            ver.CenterXAnchor.ConstraintEqualTo(View.CenterXAnchor),
-            ver.TopAnchor.ConstraintEqualTo(mode.BottomAnchor, 16),
+            stack.CenterYAnchor.ConstraintEqualTo(View.CenterYAnchor),
+            stack.LeadingAnchor.ConstraintEqualTo(View.LeadingAnchor, 28),
+            stack.TrailingAnchor.ConstraintEqualTo(View.TrailingAnchor, -28),
         ]);
+
+        ApplyTheme();
+    }
+
+    public override void ViewWillAppear(bool animated)
+    {
+        base.ViewWillAppear(animated);
+        ApplyTheme();
+    }
+
+    private static void ConfigureButton(UIButton button, Action onClick)
+    {
+        button.Layer.CornerRadius = 20;
+        button.ContentEdgeInsets = new UIEdgeInsets(14, 20, 14, 20);
+        button.TouchUpInside += (_, _) => onClick();
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
+        View!.BackgroundColor = dark ? UIColor.FromRGB(8, 12, 21) : UIColor.FromRGB(238, 243, 251);
+        var cardBg = dark ? UIColor.FromRGBA(20, 30, 51, 200) : UIColor.White;
+        var fg = dark ? UIColor.White : UIColor.FromRGB(14, 25, 45);
+        _themeBtn.BackgroundColor = cardBg;
+        _themeBtn.SetTitleColor(fg, UIControlState.Normal);
+        _themeBtn.SetTitle(dark ? "☀  Light theme" : "🌙  Dark theme", UIControlState.Normal);
+        _killBtn.BackgroundColor = cardBg;
+        _killBtn.SetTitleColor(fg, UIControlState.Normal);
+        _killBtn.SetTitle($"Kill switch: {(main.Settings.KillSwitch ? "On" : "Off")}", UIControlState.Normal);
     }
 }
 
@@ -410,9 +613,22 @@ public sealed class RoutingViewController(MainViewModel main) : UITableViewContr
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
-        TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
         TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
         main.Routing.Rules.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
+        ApplyTheme();
+    }
+
+    public override void ViewWillAppear(bool animated)
+    {
+        base.ViewWillAppear(animated);
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
+        TableView.BackgroundColor = dark ? UIColor.FromRGB(8, 12, 21) : UIColor.FromRGB(238, 243, 251);
+        TableView.ReloadData();
     }
 
     public override nint RowsInSection(UITableView tableView, nint section) => main.Routing.Rules.Count;
@@ -421,9 +637,12 @@ public sealed class RoutingViewController(MainViewModel main) : UITableViewContr
     {
         var cell = tableView.DequeueReusableCell("rule") ?? new UITableViewCell(UITableViewCellStyle.Subtitle, "rule");
         var rule = main.Routing.Rules[indexPath.Row];
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
         cell.BackgroundColor = UIColor.Clear;
         cell.TextLabel!.Text = rule.Name;
-        cell.TextLabel.TextColor = rule.Enabled ? UIColor.White : UIColor.FromRGB(118, 136, 166);
+        cell.TextLabel.TextColor = rule.Enabled
+            ? (dark ? UIColor.White : UIColor.FromRGB(14, 25, 45))
+            : UIColor.FromRGB(118, 136, 166);
         cell.DetailTextLabel!.Text = $"{rule.ActionDisplay} · {rule.ProtocolDisplay}";
         cell.DetailTextLabel.TextColor = UIColor.FromRGB(118, 136, 166);
         return cell;
@@ -443,10 +662,23 @@ public sealed class LogsViewController(MainViewModel main) : UITableViewControll
     public override void ViewDidLoad()
     {
         base.ViewDidLoad();
-        TableView.BackgroundColor = UIColor.FromRGB(8, 12, 21);
         TableView.SeparatorStyle = UITableViewCellSeparatorStyle.None;
         TableView.RowHeight = 42;
         main.Logs.Entries.CollectionChanged += (_, _) => InvokeOnMainThread(TableView.ReloadData);
+        ApplyTheme();
+    }
+
+    public override void ViewWillAppear(bool animated)
+    {
+        base.ViewWillAppear(animated);
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
+        TableView.BackgroundColor = dark ? UIColor.FromRGB(8, 12, 21) : UIColor.FromRGB(238, 243, 251);
+        TableView.ReloadData();
     }
 
     public override nint RowsInSection(UITableView tableView, nint section) => Math.Min(main.Logs.Entries.Count, 200);
@@ -456,10 +688,11 @@ public sealed class LogsViewController(MainViewModel main) : UITableViewControll
         var cell = tableView.DequeueReusableCell("log") ?? new UITableViewCell(UITableViewCellStyle.Default, "log");
         var entries = main.Logs.Entries;
         var entry = entries[entries.Count - 1 - indexPath.Row];
+        var dark = main.Settings.ThemeIndex != (int)AppTheme.Light;
         cell.BackgroundColor = UIColor.Clear;
         cell.TextLabel!.Text = $"{entry.Timestamp:HH:mm:ss}  {entry.Message}";
         cell.TextLabel.Font = UIFont.FromName("Menlo", 12) ?? UIFont.SystemFontOfSize(12);
-        cell.TextLabel.TextColor = UIColor.FromRGB(215, 224, 238);
+        cell.TextLabel.TextColor = dark ? UIColor.FromRGB(215, 224, 238) : UIColor.FromRGB(31, 42, 60);
         cell.TextLabel.Lines = 2;
         return cell;
     }
@@ -467,40 +700,81 @@ public sealed class LogsViewController(MainViewModel main) : UITableViewControll
 
 internal sealed class NetworkExtensionBridge : IIosTunnelBridge
 {
+    private const string ExtensionId = "org.sp.ui.ios.tunnel";
+    private NSObject? _statusObserver;
     public event Action<VpnSessionState, string?>? TunnelStateChanged;
+
+    private void AttachStatusObserver(NEVpnConnection connection)
+    {
+        if (_statusObserver != null)
+        {
+            NSNotificationCenter.DefaultCenter.RemoveObserver(_statusObserver);
+            _statusObserver = null;
+        }
+        _statusObserver = NSNotificationCenter.DefaultCenter.AddObserver(
+            NEVpnConnection.StatusDidChangeNotification,
+            _ =>
+            {
+                var mapped = connection.Status switch
+                {
+                    NEVpnStatus.Connected => VpnSessionState.Connected,
+                    NEVpnStatus.Connecting => VpnSessionState.Connecting,
+                    NEVpnStatus.Reasserting => VpnSessionState.Recovering,
+                    NEVpnStatus.Disconnecting => VpnSessionState.Stopping,
+                    NEVpnStatus.Invalid => VpnSessionState.Failed,
+                    _ => VpnSessionState.Stopped,
+                };
+                TunnelStateChanged?.Invoke(mapped, mapped == VpnSessionState.Failed ? "The VPN configuration is invalid." : null);
+            },
+            connection);
+    }
 
     public async Task StartTunnelAsync(iOSPacketTunnelConfig config, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(config.Toml))
             throw new InvalidOperationException("Missing packet tunnel configuration.");
-        const string extensionId = "org.sp.ui.ios.tunnel";
-        const string appGroup = "group.org.sp.ui";
         var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
         var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
-            (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == extensionId)
+            (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == ExtensionId)
             ?? new NETunnelProviderManager();
         var providerConfiguration = new NSDictionary<NSString, NSObject>(
             new NSString[] { new NSString("config"), new NSString("appGroup"), new NSString("bundleIdentifier") },
-            new NSObject[] { new NSString(config.Toml), new NSString(appGroup), new NSString(extensionId) });
+            new NSObject[] { new NSString(config.Toml), new NSString(iOSAppPaths.AppGroupIdentifier), new NSString(ExtensionId) });
         var protocol = new NETunnelProviderProtocol
         {
-            ProviderBundleIdentifier = extensionId,
+            ProviderBundleIdentifier = ExtensionId,
             ServerAddress = config.Hostname,
             ProviderConfiguration = providerConfiguration,
         };
         manager.ProtocolConfiguration = protocol;
-        manager.LocalizedDescription = "Sp";
+        manager.LocalizedDescription = "SarProto";
         manager.Enabled = true;
+        if (config.KillSwitch)
+        {
+            manager.OnDemandEnabled = true;
+            manager.OnDemandRules = [new NEOnDemandRuleConnect()];
+        }
+        else
+        {
+            manager.OnDemandEnabled = false;
+            manager.OnDemandRules = [];
+        }
         await manager.SaveToPreferencesAsync();
         await manager.LoadFromPreferencesAsync();
+        AttachStatusObserver(manager.Connection);
+
         var started = manager.Connection.StartVpnTunnel(out var error);
         if (!started)
             throw new InvalidOperationException(error?.LocalizedDescription ?? "Could not start the VPN tunnel.");
+
+        var sawConnecting = manager.Connection.Status == NEVpnStatus.Connecting;
         var deadline = DateTime.UtcNow.AddSeconds(45);
         while (DateTime.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var status = manager.Connection.Status;
+            if (status == NEVpnStatus.Connecting || status == NEVpnStatus.Reasserting)
+                sawConnecting = true;
             if (status == NEVpnStatus.Connected)
             {
                 TunnelStateChanged?.Invoke(VpnSessionState.Connected, null);
@@ -508,7 +782,9 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
             }
             if (status == NEVpnStatus.Invalid)
                 throw new InvalidOperationException("The VPN configuration is invalid.");
-            await Task.Delay(200, cancellationToken);
+            if (sawConnecting && status == NEVpnStatus.Disconnected)
+                throw new InvalidOperationException("The VPN tunnel disconnected before establishing.");
+            await Task.Delay(150, cancellationToken);
         }
         manager.Connection.StopVpnTunnel();
         throw new TimeoutException("The VPN tunnel did not connect within 45 seconds.");
@@ -520,9 +796,19 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
         {
             var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
             var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
-                (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == "org.sp.ui.ios.tunnel")
+                (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == ExtensionId)
                 ?? managers.OfType<NETunnelProviderManager>().FirstOrDefault();
-            manager?.Connection.StopVpnTunnel();
+            if (manager != null)
+            {
+                manager.Connection.StopVpnTunnel();
+                var deadline = DateTime.UtcNow + timeout;
+                while (DateTime.UtcNow < deadline)
+                {
+                    var st = manager.Connection.Status;
+                    if (st is NEVpnStatus.Disconnected or NEVpnStatus.Invalid) break;
+                    await Task.Delay(100);
+                }
+            }
         }
         catch { /* best effort */ }
         TunnelStateChanged?.Invoke(VpnSessionState.Stopped, null);
@@ -551,18 +837,36 @@ internal sealed class iOSClipboardService : IClipboardService
 
 internal sealed class iOSDialogService : IDialogService
 {
-    public bool Confirm(string title, string message, string primary = "OK", bool danger = false) => true;
+    private static UIViewController? FindTopPresenter()
+    {
+        var window = UIApplication.SharedApplication.ConnectedScenes
+            .OfType<UIWindowScene>()
+            .SelectMany(scene => scene.Windows)
+            .FirstOrDefault(w => w.IsKeyWindow);
+        var presenter = window?.RootViewController;
+        while (presenter?.PresentedViewController != null)
+            presenter = presenter.PresentedViewController;
+        return presenter;
+    }
+
+    public bool Confirm(string title, string message, string primary = "OK", bool danger = false)
+    {
+        AppLog.Warn("ui", $"Synchronous confirm dialog skipped on iOS: {title} — {message}");
+        return false;
+    }
+
     public void Info(string title, string message)
     {
         DispatchQueue.MainQueue.DispatchAsync(() =>
         {
-            var presenter = UIApplication.SharedApplication.KeyWindow?.RootViewController;
-            while (presenter?.PresentedViewController != null) presenter = presenter.PresentedViewController;
+            var presenter = FindTopPresenter();
+            if (presenter == null) return;
             var alert = UIAlertController.Create(title, message, UIAlertControllerStyle.Alert);
             alert.AddAction(UIAlertAction.Create("OK", UIAlertActionStyle.Default, _ => { }));
-            presenter?.PresentViewController(alert, true, null);
+            presenter.PresentViewController(alert, true, null);
         });
     }
+
     public Profile? EditProfile(Profile? existing, string title = "") => existing?.Clone();
     public ImportResult? ImportConfig(string initialText = "", bool subscriptionMode = false) => null;
     public RoutingRule? EditRule(RoutingRule? existing) => existing?.Clone();
@@ -572,7 +876,8 @@ internal sealed class iOSDialogService : IDialogService
 
 internal sealed class iOSLifecycle : IAppLifecycle
 {
-    public string Version => "1.1.0";
+    public string Version =>
+        NSBundle.MainBundle.ObjectForInfoDictionary("CFBundleShortVersionString")?.ToString() ?? "1.2.0";
     public string PlatformName => "iOS";
     public void Shutdown() { }
 }
