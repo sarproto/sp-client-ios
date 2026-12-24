@@ -39,7 +39,7 @@ public sealed class AppDelegate : UIApplicationDelegate
         tabs.TabBar.UnselectedItemTintColor = UIColor.FromRGB(118, 136, 166);
         tabs.ViewControllers =
         [
-            new HomeViewController(_main) { TabBarItem = MakeIconTab("shield.fill", 0, UiContract.GetSection("dashboard").Title) },
+            new HomeViewController(_main) { TabBarItem = MakeIconTab("moon.fill", 0, UiContract.GetSection("dashboard").Title) },
             new ServersViewController(_main) { TabBarItem = MakeIconTab("globe", 1, UiContract.GetSection("servers").Title) },
             new RoutingViewController(_main) { TabBarItem = MakeIconTab("arrow.triangle.branch", 2, UiContract.GetSection("routing").Title) },
             new LogsViewController(_main) { TabBarItem = MakeIconTab("text.alignleft", 3, UiContract.GetSection("logs").Title) },
