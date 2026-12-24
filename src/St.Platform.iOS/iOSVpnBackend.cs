@@ -1,10 +1,10 @@
 using System.Text.Json;
-using Sp.Core.Models;
-using Sp.Core.Platform;
-using Sp.Core.Routing;
-using Sp.Core.Toml;
+using St.Core.Models;
+using St.Core.Platform;
+using St.Core.Routing;
+using St.Core.Toml;
 
-namespace Sp.Platform.iOS;
+namespace St.Platform.iOS;
 
 /// <summary>IPC payload passed to the <c>NEPacketTunnelProvider</c> extension via <c>NETunnelProviderProtocol.ProviderConfiguration</c>.</summary>
 public sealed class iOSPacketTunnelConfig

@@ -1,9 +1,9 @@
-using Sp.Core.Models;
-using Sp.Core.Platform;
-using Sp.Platform.iOS;
+using St.Core.Models;
+using St.Core.Platform;
+using St.Platform.iOS;
 using Xunit;
 
-namespace Sp.iOS.Tests;
+namespace St.iOS.Tests;
 
 public class iOSPlatformTests
 {

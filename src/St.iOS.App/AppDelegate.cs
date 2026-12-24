@@ -4,19 +4,19 @@ using CoreGraphics;
 using Foundation;
 using NetworkExtension;
 using Security;
-using Sp.AppLogic;
-using Sp.Core.Models;
-using Sp.Core.Platform;
-using Sp.Core.State;
-using Sp.Core.Toml;
-using Sp.Core.Utils;
-using Sp.Platform.iOS;
-using Sp.Presentation;
-using Sp.Presentation.Services;
-using Sp.Presentation.ViewModels;
+using St.AppLogic;
+using St.Core.Models;
+using St.Core.Platform;
+using St.Core.State;
+using St.Core.Toml;
+using St.Core.Utils;
+using St.Platform.iOS;
+using St.Presentation;
+using St.Presentation.Services;
+using St.Presentation.ViewModels;
 using UIKit;
 
-namespace Sp.iOS.App;
+namespace St.iOS.App;
 
 public static class Application
 {
@@ -700,7 +700,7 @@ public sealed class LogsViewController(MainViewModel main) : UITableViewControll
 
 internal sealed class NetworkExtensionBridge : IIosTunnelBridge
 {
-    private const string ExtensionId = "org.sp.ui.ios.tunnel";
+    private const string ExtensionId = "org.st.ui.ios.tunnel";
     private NSObject? _statusObserver;
     public event Action<VpnSessionState, string?>? TunnelStateChanged;
 
@@ -747,7 +747,7 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
             ProviderConfiguration = providerConfiguration,
         };
         manager.ProtocolConfiguration = protocol;
-        manager.LocalizedDescription = "SarProto";
+        manager.LocalizedDescription = "SarTun";
         manager.Enabled = true;
         if (config.KillSwitch)
         {
@@ -877,7 +877,7 @@ internal sealed class iOSDialogService : IDialogService
 internal sealed class iOSLifecycle : IAppLifecycle
 {
     public string Version =>
-        NSBundle.MainBundle.ObjectForInfoDictionary("CFBundleShortVersionString")?.ToString() ?? "1.2.0";
+        NSBundle.MainBundle.ObjectForInfoDictionary("CFBundleShortVersionString")?.ToString() ?? "2.0.0";
     public string PlatformName => "iOS";
     public void Shutdown() { }
 }

@@ -39,15 +39,15 @@ PY
 
 BUILD_DIR="$(mktemp -d)"
 cleanup() {
-    rm -rf "$BUILD_DIR" "$ROOT/PacketTunnelExtension/SpTunnel.xcodeproj"
+    rm -rf "$BUILD_DIR" "$ROOT/PacketTunnelExtension/StTunnel.xcodeproj"
 }
 trap cleanup EXIT
 
 xcodegen generate --spec "$ROOT/PacketTunnelExtension/project.yml" >/dev/null
 
 xcodebuild build \
-    -project "$ROOT/PacketTunnelExtension/SpTunnel.xcodeproj" \
-    -scheme SpTunnel \
+    -project "$ROOT/PacketTunnelExtension/StTunnel.xcodeproj" \
+    -scheme StTunnel \
     -configuration "$CONFIG" \
     -sdk "$SDK" \
     -derivedDataPath "$BUILD_DIR" \
@@ -60,21 +60,21 @@ xcodebuild build \
     >/dev/null
 
 PLATFORM="$SDK"
-EXTENSION="$BUILD_DIR/Build/Products/${CONFIG}-${PLATFORM}/SpTunnel.appex"
+EXTENSION="$BUILD_DIR/Build/Products/${CONFIG}-${PLATFORM}/StTunnel.appex"
 if [ ! -d "$EXTENSION" ]; then
     echo "error: built extension not found at $EXTENSION" >&2
     exit 1
 fi
 
 mkdir -p "$APP/PlugIns"
-rm -rf "$APP/PlugIns/SpTunnel.appex"
-cp -R "$EXTENSION" "$APP/PlugIns/SpTunnel.appex"
+rm -rf "$APP/PlugIns/StTunnel.appex"
+cp -R "$EXTENSION" "$APP/PlugIns/StTunnel.appex"
 
-if [ -x /usr/libexec/PlistBuddy ] && [ -f "$APP/Info.plist" ] && [ -f "$APP/PlugIns/SpTunnel.appex/Info.plist" ]; then
+if [ -x /usr/libexec/PlistBuddy ] && [ -f "$APP/Info.plist" ] && [ -f "$APP/PlugIns/StTunnel.appex/Info.plist" ]; then
     APP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" 2>/dev/null || true)"
     APP_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist" 2>/dev/null || true)"
-    [ -n "$APP_VER" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VER" "$APP/PlugIns/SpTunnel.appex/Info.plist" || true
-    [ -n "$APP_BUILD" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_BUILD" "$APP/PlugIns/SpTunnel.appex/Info.plist" || true
+    [ -n "$APP_VER" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VER" "$APP/PlugIns/StTunnel.appex/Info.plist" || true
+    [ -n "$APP_BUILD" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_BUILD" "$APP/PlugIns/StTunnel.appex/Info.plist" || true
 fi
 
-echo "Embedded SpTunnel.appex into $APP/PlugIns"
+echo "Embedded StTunnel.appex into $APP/PlugIns"

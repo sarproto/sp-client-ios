@@ -1,10 +1,10 @@
-using Sp.Core.Platform;
+using St.Core.Platform;
 
-namespace Sp.Platform.iOS;
+namespace St.Platform.iOS;
 
 public static class iOSAppPaths
 {
-    public const string AppGroupIdentifier = "group.org.sp.ui";
+    public const string AppGroupIdentifier = "group.org.st.ui";
 
     public static AppPaths Create(string containerAppDataDir, string? sharedGroupDir = null)
     {
@@ -12,7 +12,7 @@ public static class iOSAppPaths
             ? sharedGroupDir
             : containerAppDataDir;
         if (string.IsNullOrWhiteSpace(root))
-            root = Path.Combine(Path.GetTempPath(), "SpiOS");
+            root = Path.Combine(Path.GetTempPath(), "StiOS");
         return new AppPaths(root, Path.Combine(root, "embedded"));
     }
 }
@@ -41,7 +41,7 @@ public sealed class iOSProtocolService : IUrlProtocolService
     public void Unregister() { }
 }
 
-/// <summary>Status-only engine manager for the embedded Sp static framework.</summary>
+/// <summary>Status-only engine manager for the embedded St static framework.</summary>
 public sealed class iOSEmbeddedEngineManager : IEngineManager
 {
     private readonly string _version;
@@ -57,7 +57,7 @@ public sealed class iOSEmbeddedEngineManager : IEngineManager
     public Task<EngineDownloadResult> DownloadLatestAsync(
         IProgress<(double Percent, string Status)>? progress = null,
         CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The Sp engine is embedded inside the iOS app extension.");
+        throw new NotSupportedException("The St engine is embedded inside the iOS app extension.");
 }
 
 public sealed class iOSTrafficMeter : ITrafficMeter

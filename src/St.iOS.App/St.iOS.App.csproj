@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <TargetPlatformVersion Condition="'$(IosTargetPlatformVersion)' != ''">$(IosTargetPlatformVersion)</TargetPlatformVersion>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ApplicationId>org.st.ui.ios</ApplicationId>
+    <ApplicationVersion>5</ApplicationVersion>
+    <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
+    <RootNamespace>St.iOS.App</RootNamespace>
+    <AssemblyName>StiOS</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ImageAsset Include="Assets.xcassets\**\*" Visible="false" />
+    <InterfaceDefinition Include="LaunchScreen.storyboard" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\src\St.Core\St.Core.csproj" />
+    <ProjectReference Include="..\..\shared\src\St.AppLogic\St.AppLogic.csproj" />
+    <ProjectReference Include="..\..\shared\src\St.Presentation\St.Presentation.csproj" />
+    <ProjectReference Include="..\St.Platform.iOS\St.Platform.iOS.csproj" />
+  </ItemGroup>
+</Project>
