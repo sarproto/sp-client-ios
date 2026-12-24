@@ -1,10 +1,10 @@
-using St.Core.Platform;
+using Saturn.Core.Platform;
 
-namespace St.Platform.iOS;
+namespace Saturn.Platform.iOS;
 
 public static class iOSAppPaths
 {
-    public const string AppGroupIdentifier = "group.org.st.ui";
+    public const string AppGroupIdentifier = "group.org.saturn.ui";
 
     public static AppPaths Create(string containerAppDataDir, string? sharedGroupDir = null)
     {
@@ -12,7 +12,7 @@ public static class iOSAppPaths
             ? sharedGroupDir
             : containerAppDataDir;
         if (string.IsNullOrWhiteSpace(root))
-            root = Path.Combine(Path.GetTempPath(), "StiOS");
+            root = Path.Combine(Path.GetTempPath(), "Saturn");
         return new AppPaths(root, Path.Combine(root, "embedded"));
     }
 }
@@ -32,7 +32,7 @@ public sealed class iOSStartupService : IStartupService
     public void SetEnabled(bool enabled) { }
 }
 
-/// <summary><c>sar://</c> URL scheme registration via <c>CFBundleURLTypes</c> in Info.plist.</summary>
+/// <summary><c>saturn://</c> URL scheme registration via <c>CFBundleURLTypes</c> in Info.plist.</summary>
 public sealed class iOSProtocolService : IUrlProtocolService
 {
     public bool IsSupported => true;
@@ -41,7 +41,7 @@ public sealed class iOSProtocolService : IUrlProtocolService
     public void Unregister() { }
 }
 
-/// <summary>Status-only engine manager for the embedded St static framework.</summary>
+/// <summary>Status-only engine manager for the embedded Saturn static framework.</summary>
 public sealed class iOSEmbeddedEngineManager : IEngineManager
 {
     private readonly string _version;
@@ -57,7 +57,7 @@ public sealed class iOSEmbeddedEngineManager : IEngineManager
     public Task<EngineDownloadResult> DownloadLatestAsync(
         IProgress<(double Percent, string Status)>? progress = null,
         CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The St engine is embedded inside the iOS app extension.");
+        throw new NotSupportedException("The Saturn engine is embedded inside the iOS app extension.");
 }
 
 public sealed class iOSTrafficMeter : ITrafficMeter

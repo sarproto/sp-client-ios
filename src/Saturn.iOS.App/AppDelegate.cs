@@ -4,19 +4,19 @@ using CoreGraphics;
 using Foundation;
 using NetworkExtension;
 using Security;
-using St.AppLogic;
-using St.Core.Models;
-using St.Core.Platform;
-using St.Core.State;
-using St.Core.Toml;
-using St.Core.Utils;
-using St.Platform.iOS;
-using St.Presentation;
-using St.Presentation.Services;
-using St.Presentation.ViewModels;
+using Saturn.AppLogic;
+using Saturn.Core.Models;
+using Saturn.Core.Platform;
+using Saturn.Core.State;
+using Saturn.Core.Toml;
+using Saturn.Core.Utils;
+using Saturn.Platform.iOS;
+using Saturn.Presentation;
+using Saturn.Presentation.Services;
+using Saturn.Presentation.ViewModels;
 using UIKit;
 
-namespace St.iOS.App;
+namespace Saturn.iOS.App;
 
 public static class Application
 {
@@ -39,7 +39,7 @@ public sealed class AppDelegate : UIApplicationDelegate
         tabs.TabBar.UnselectedItemTintColor = UIColor.FromRGB(118, 136, 166);
         tabs.ViewControllers =
         [
-            new HomeViewController(_main) { TabBarItem = MakeIconTab("moon.fill", 0, UiContract.GetSection("dashboard").Title) },
+            new HomeViewController(_main) { TabBarItem = MakeSaturnTab(0, UiContract.GetSection("dashboard").Title) },
             new ServersViewController(_main) { TabBarItem = MakeIconTab("globe", 1, UiContract.GetSection("servers").Title) },
             new RoutingViewController(_main) { TabBarItem = MakeIconTab("arrow.triangle.branch", 2, UiContract.GetSection("routing").Title) },
             new LogsViewController(_main) { TabBarItem = MakeIconTab("text.alignleft", 3, UiContract.GetSection("logs").Title) },
@@ -49,6 +49,27 @@ public sealed class AppDelegate : UIApplicationDelegate
         Window.RootViewController = tabs;
         Window.MakeKeyAndVisible();
         return true;
+    }
+
+    private static UITabBarItem MakeSaturnTab(int tag, string accessibilityLabel)
+    {
+        var renderer = new UIGraphicsImageRenderer(new CGSize(24, 24));
+        var img = renderer.CreateImage(ctx =>
+        {
+            var g = ctx.CGContext;
+            g.TranslateCTM(12, 12);
+            g.RotateCTM((nfloat)(-26.0 * Math.PI / 180.0));
+            g.SetFillColor(UIColor.Black.CGColor);
+            g.FillEllipseInRect(new CGRect(-5.2, -5.2, 10.4, 10.4));
+            g.SetStrokeColor(UIColor.Black.CGColor);
+            g.SetLineWidth(1.6f);
+            g.StrokeEllipseInRect(new CGRect(-10.2, -2.9, 20.4, 5.8));
+        }).ImageWithRenderingMode(UIImageRenderingMode.AlwaysTemplate);
+        return new UITabBarItem(null, img, tag)
+        {
+            AccessibilityLabel = accessibilityLabel,
+            ImageInsets = new UIEdgeInsets(6, 0, -6, 0),
+        };
     }
 
     private static UITabBarItem MakeIconTab(string sfSymbol, int tag, string accessibilityLabel)
@@ -65,7 +86,8 @@ public sealed class AppDelegate : UIApplicationDelegate
     {
         var text = url.AbsoluteString;
         if (_main != null && !string.IsNullOrWhiteSpace(text) &&
-            (text.StartsWith("sar://", StringComparison.OrdinalIgnoreCase) ||
+            (text.StartsWith("saturn://", StringComparison.OrdinalIgnoreCase) ||
+             text.StartsWith("saturn://", StringComparison.OrdinalIgnoreCase) ||
              text.StartsWith("tt://", StringComparison.OrdinalIgnoreCase)))
         {
             try
@@ -700,7 +722,7 @@ public sealed class LogsViewController(MainViewModel main) : UITableViewControll
 
 internal sealed class NetworkExtensionBridge : IIosTunnelBridge
 {
-    private const string ExtensionId = "org.st.ui.ios.tunnel";
+    private const string ExtensionId = "org.saturn.ui.ios.tunnel";
     private NSObject? _statusObserver;
     public event Action<VpnSessionState, string?>? TunnelStateChanged;
 
@@ -747,7 +769,7 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
             ProviderConfiguration = providerConfiguration,
         };
         manager.ProtocolConfiguration = protocol;
-        manager.LocalizedDescription = "SarTun";
+        manager.LocalizedDescription = "Saturn";
         manager.Enabled = true;
         if (config.KillSwitch)
         {

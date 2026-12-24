@@ -44,9 +44,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dotnet restore St.iOS.slnx
-          dotnet build St.iOS.slnx -c Release --no-restore
-          dotnet test St.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
+          dotnet restore Saturn.iOS.slnx
+          dotnet build Saturn.iOS.slnx -c Release --no-restore
+          dotnet test Saturn.iOS.slnx -c Release --no-build --logger "trx;LogFileName=ios-tests.trx" --results-directory artifacts/test-results
 
       - name: Select newest available Xcode
         shell: bash
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/sim artifacts/dev artifacts/payload/Payload
-          proj="src/St.iOS.App/St.iOS.App.csproj"
+          proj="src/Saturn.iOS.App/Saturn.iOS.App.csproj"
 
           xcodebuild -version > "$RUNNER_TEMP/xcode-version.txt"
           xcode_ver="$(awk 'NR == 1 { print $2 }' "$RUNNER_TEMP/xcode-version.txt")"
@@ -95,30 +95,30 @@ jobs:
           sim_app="$(find artifacts/sim -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$sim_app"
           bash scripts/build-extension.sh Release iphonesimulator "$sim_app" arm64
-          test -x "$sim_app/PlugIns/StTunnel.appex/StTunnel"
-          test -f "$sim_app/PlugIns/StTunnel.appex/Frameworks/TrustTunnelClient.framework/TrustTunnelClient"
-          test -f "$sim_app/PlugIns/StTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
-          ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/st-client-ios-simulator-arm64.zip
+          test -x "$sim_app/PlugIns/SaturnTunnel.appex/SaturnTunnel"
+          test -f "$sim_app/PlugIns/SaturnTunnel.appex/Frameworks/TrustTunnelClient.framework/TrustTunnelClient"
+          test -f "$sim_app/PlugIns/SaturnTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
+          ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/saturn-client-ios-simulator-arm64.zip
 
           dotnet build "$proj" -c Release -r ios-arm64 $tpv_arg -p:ValidateXcodeVersion=false -p:EnableCodeSigning=false -o artifacts/dev
           dev_app="$(find artifacts/dev -maxdepth 2 -name '*.app' -type d | head -n 1)"
           test -n "$dev_app"
           bash scripts/build-extension.sh Release iphoneos "$dev_app" arm64
-          test -x "$dev_app/PlugIns/StTunnel.appex/StTunnel"
-          test -f "$dev_app/PlugIns/StTunnel.appex/Frameworks/TrustTunnelClient.framework/TrustTunnelClient"
-          test -f "$dev_app/PlugIns/StTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
+          test -x "$dev_app/PlugIns/SaturnTunnel.appex/SaturnTunnel"
+          test -f "$dev_app/PlugIns/SaturnTunnel.appex/Frameworks/TrustTunnelClient.framework/TrustTunnelClient"
+          test -f "$dev_app/PlugIns/SaturnTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
           cp -R "$dev_app" artifacts/payload/Payload/
-          (cd artifacts/payload && zip -ryq ../st-client-ios-unsigned.ipa Payload)
+          (cd artifacts/payload && zip -ryq ../saturn-client-ios-unsigned.ipa Payload)
 
-          (cd artifacts && shasum -a 256 st-client-ios-simulator-arm64.zip st-client-ios-unsigned.ipa > SHA256SUMS.txt)
+          (cd artifacts && shasum -a 256 saturn-client-ios-simulator-arm64.zip saturn-client-ios-unsigned.ipa > SHA256SUMS.txt)
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: st-client-ios-builds
+          name: saturn-client-ios-builds
           path: |
-            artifacts/st-client-ios-simulator-arm64.zip
-            artifacts/st-client-ios-unsigned.ipa
+            artifacts/saturn-client-ios-simulator-arm64.zip
+            artifacts/saturn-client-ios-unsigned.ipa
             artifacts/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -141,7 +141,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: st-client-ios-builds
+          name: saturn-client-ios-builds
           path: artifacts
 
       - name: Publish build pre-release (main)
@@ -156,14 +156,14 @@ jobs:
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              artifacts/st-client-ios-simulator-arm64.zip \
-              artifacts/st-client-ios-unsigned.ipa \
+              artifacts/saturn-client-ios-simulator-arm64.zip \
+              artifacts/saturn-client-ios-unsigned.ipa \
               artifacts/SHA256SUMS.txt \
               --clobber
           else
             gh release create "$TAG" \
-              artifacts/st-client-ios-simulator-arm64.zip \
-              artifacts/st-client-ios-unsigned.ipa \
+              artifacts/saturn-client-ios-simulator-arm64.zip \
+              artifacts/saturn-client-ios-unsigned.ipa \
               artifacts/SHA256SUMS.txt \
               --target "$SHA" \
               --title "iOS build ${{ github.run_number }}" \
@@ -182,18 +182,18 @@ jobs:
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              artifacts/st-client-ios-simulator-arm64.zip \
-              artifacts/st-client-ios-unsigned.ipa \
+              artifacts/saturn-client-ios-simulator-arm64.zip \
+              artifacts/saturn-client-ios-unsigned.ipa \
               artifacts/SHA256SUMS.txt \
               --clobber
-            gh release edit "$TAG" --title "SarTun for iOS $TAG" --latest
+            gh release edit "$TAG" --title "Saturn for iOS $TAG" --latest
           else
             gh release create "$TAG" \
-              artifacts/st-client-ios-simulator-arm64.zip \
-              artifacts/st-client-ios-unsigned.ipa \
+              artifacts/saturn-client-ios-simulator-arm64.zip \
+              artifacts/saturn-client-ios-unsigned.ipa \
               artifacts/SHA256SUMS.txt \
               --target "$SHA" \
-              --title "SarTun for iOS $TAG" \
+              --title "Saturn for iOS $TAG" \
               --latest \
               --generate-notes
           fi

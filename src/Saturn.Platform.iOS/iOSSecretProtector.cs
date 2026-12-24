@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using St.Core.Platform;
+using Saturn.Core.Platform;
 
-namespace St.Platform.iOS;
+namespace Saturn.Platform.iOS;
 
 /// <summary>Keychain persistence seam (supports App Group Keychain Sharing on device).</summary>
 public interface IIosKeychainBridge
@@ -18,9 +18,9 @@ public interface IIosKeychainBridge
 public sealed class iOSSecretProtector : ISecretProtector
 {
     public const string Prefix = "ios1:";
-    public const string DefaultService = "org.st.ui.ios.vault";
+    public const string DefaultService = "org.saturn.ui.ios.vault";
     public const string DefaultAccount = "master-key";
-    public const string DefaultAccessGroup = "group.org.st.ui";
+    public const string DefaultAccessGroup = "group.org.saturn.ui";
 
     private readonly IIosKeychainBridge _keychain;
     private readonly string _accessGroup;

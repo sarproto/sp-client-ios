@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>St</string>
+    <string>Saturn</string>
     <key>CFBundleDisplayName</key>
-    <string>St</string>
+    <string>Saturn</string>
     <key>CFBundleIdentifier</key>
-    <string>org.st.ui.ios</string>
+    <string>org.saturn.ui.ios</string>
     <key>CFBundleVersion</key>
     <string>5</string>
     <key>CFBundleShortVersionString</key>
@@ -24,11 +24,12 @@
     <array>
         <dict>
             <key>CFBundleURLName</key>
-            <string>org.st.ui.deeplink</string>
+            <string>org.saturn.ui.deeplink</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>CFBundleURLSchemes</key>
             <array>
+                <string>saturn</string>
                 <string>sar</string>
                 <string>tt</string>
             </array>

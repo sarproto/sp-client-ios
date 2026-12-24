@@ -4,11 +4,11 @@
     <TargetPlatformVersion Condition="'$(IosTargetPlatformVersion)' != ''">$(IosTargetPlatformVersion)</TargetPlatformVersion>
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
-    <ApplicationId>org.st.ui.ios</ApplicationId>
+    <ApplicationId>org.saturn.ui.ios</ApplicationId>
     <ApplicationVersion>5</ApplicationVersion>
     <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
-    <RootNamespace>St.iOS.App</RootNamespace>
-    <AssemblyName>StiOS</AssemblyName>
+    <RootNamespace>Saturn.iOS.App</RootNamespace>
+    <AssemblyName>Saturn</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,9 +17,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\shared\src\St.Core\St.Core.csproj" />
-    <ProjectReference Include="..\..\shared\src\St.AppLogic\St.AppLogic.csproj" />
-    <ProjectReference Include="..\..\shared\src\St.Presentation\St.Presentation.csproj" />
-    <ProjectReference Include="..\St.Platform.iOS\St.Platform.iOS.csproj" />
+    <ProjectReference Include="..\..\shared\src\Saturn.Core\Saturn.Core.csproj" />
+    <ProjectReference Include="..\..\shared\src\Saturn.AppLogic\Saturn.AppLogic.csproj" />
+    <ProjectReference Include="..\..\shared\src\Saturn.Presentation\Saturn.Presentation.csproj" />
+    <ProjectReference Include="..\Saturn.Platform.iOS\Saturn.Platform.iOS.csproj" />
   </ItemGroup>
 </Project>

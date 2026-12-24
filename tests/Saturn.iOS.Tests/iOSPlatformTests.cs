@@ -1,9 +1,9 @@
-using St.Core.Models;
-using St.Core.Platform;
-using St.Platform.iOS;
+using Saturn.Core.Models;
+using Saturn.Core.Platform;
+using Saturn.Platform.iOS;
 using Xunit;
 
-namespace St.iOS.Tests;
+namespace Saturn.iOS.Tests;
 
 public class iOSPlatformTests
 {

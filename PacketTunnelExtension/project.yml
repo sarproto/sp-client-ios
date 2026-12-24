@@ -1,6 +1,6 @@
-name: StTunnel
+name: SaturnTunnel
 options:
-  bundleIdPrefix: org.st.ui
+  bundleIdPrefix: org.saturn.ui
   deploymentTarget:
     iOS: "15.0"
   createIntermediateGroups: true
@@ -13,7 +13,7 @@ settings:
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
 targets:
-  StTunnel:
+  SaturnTunnel:
     type: app-extension
     platform: iOS
     sources:
@@ -25,8 +25,8 @@ targets:
           - "*.xcodeproj"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.st.ui.ios.tunnel
-        PRODUCT_NAME: StTunnel
+        PRODUCT_BUNDLE_IDENTIFIER: org.saturn.ui.ios.tunnel
+        PRODUCT_NAME: SaturnTunnel
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
         CODE_SIGN_ENTITLEMENTS: PacketTunnelExtension.entitlements

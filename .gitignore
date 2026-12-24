@@ -17,8 +17,8 @@ TestResults/
 xcuserdata/
 DerivedData/
 *.ipa
-St.app/
-StiOS.app/
+Saturn.app/
+Saturn.app/
 third_party/TrustTunnel/*.xcframework/
 *.dSYM/
 *.zip

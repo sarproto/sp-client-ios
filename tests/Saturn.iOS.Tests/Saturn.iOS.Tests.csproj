@@ -12,9 +12,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\shared\src\St.Core\St.Core.csproj" />
-    <ProjectReference Include="..\..\shared\src\St.AppLogic\St.AppLogic.csproj" />
-    <ProjectReference Include="..\..\shared\src\St.Presentation\St.Presentation.csproj" />
-    <ProjectReference Include="..\..\src\St.Platform.iOS\St.Platform.iOS.csproj" />
+    <ProjectReference Include="..\..\shared\src\Saturn.Core\Saturn.Core.csproj" />
+    <ProjectReference Include="..\..\shared\src\Saturn.AppLogic\Saturn.AppLogic.csproj" />
+    <ProjectReference Include="..\..\shared\src\Saturn.Presentation\Saturn.Presentation.csproj" />
+    <ProjectReference Include="..\..\src\Saturn.Platform.iOS\Saturn.Platform.iOS.csproj" />
   </ItemGroup>
 </Project>
