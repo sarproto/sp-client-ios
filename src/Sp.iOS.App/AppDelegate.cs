@@ -158,7 +158,7 @@ internal sealed class IosKeychainBridge : IIosKeychainBridge
             };
             if (!string.IsNullOrEmpty(accessGroup)) query.AccessGroup = accessGroup;
 
-            var status = SecKeyChain.QueryAsData(query, false, out _);
+            SecKeyChain.QueryAsData(query, false, out var status);
             if (status == SecStatusCode.Success)
             {
                 var attrs = new SecRecord(SecKind.GenericPassword) { ValueData = data };
