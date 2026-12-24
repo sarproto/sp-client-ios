@@ -1,3 +1,4 @@
+using Saturn.Core.Crypto;
 using Saturn.Core.Models;
 using Saturn.Core.Platform;
 using Saturn.Platform.iOS;
@@ -51,6 +52,7 @@ public class iOSPlatformTests
         var bridge = new FakeIosTunnelBridge();
         var backend = new iOSVpnBackend(bridge);
         Assert.False(backend.SupportsProxyMode);
+        var (priv, _) = Ed25519.GenerateKeyPair();
         var request = new VpnSessionRequest
         {
             Profile = new Profile
@@ -58,11 +60,10 @@ public class iOSPlatformTests
                 Name = "Helsinki",
                 Endpoint = new EndpointConfig
                 {
-                    Hostname = "fi.example.com",
+                    CustomSni = "fi.example.com",
                     Addresses = ["203.0.113.30:443"],
-                    Username = "user",
-                    Password = "secret",
-                    TlsProfile = TlsProfile.Safari,
+                    DevicePrivateKey = priv,
+                    PinSha256 = new string('b', 64),
                 },
             },
             Settings = new AppSettings { Mode = ConnectionMode.Tun, TunMtu = 1500 },
@@ -81,11 +82,12 @@ public class iOSPlatformTests
         Assert.NotNull(bridge.LastConfig);
         Assert.Equal("general", bridge.LastConfig!.VpnMode);
         Assert.Contains("local.test", bridge.LastConfig.Exclusions);
-        Assert.Equal(1400, bridge.LastConfig.Mtu); // clamped for iOS packet tunnel
+        Assert.Equal(1400, bridge.LastConfig.Mtu);
         Assert.Contains("[listener.tun]", bridge.LastConfig.Toml);
-        Assert.Contains("hostname = \"fi.example.com\"", bridge.LastConfig.Toml);
+        Assert.Contains("sni = \"fi.example.com\"", bridge.LastConfig.Toml);
         Assert.Contains("addresses = [\"203.0.113.30:443\"]", bridge.LastConfig.Toml);
-        Assert.Contains("mtu_size = 1400", bridge.LastConfig.Toml);
+        Assert.Contains("mtu = 1400", bridge.LastConfig.Toml);
+        Assert.Contains("\"stealth\":true", bridge.LastConfig.ConfigJson);
         Assert.Equal(4096, session.Traffic.BytesDown);
 
         await session.StopAsync();
@@ -100,17 +102,17 @@ public class iOSPlatformTests
         Assert.False(new iOSStartupService().IsSupported);
         Assert.True(new iOSProtocolService().IsSupported);
 
-        var engine = new iOSEmbeddedEngineManager("embedded-1.5.0").Find();
+        var engine = new iOSEmbeddedEngineManager("1.0.0").Find();
         Assert.NotNull(engine);
         Assert.True(engine!.IsBundled);
-        Assert.Equal("embedded-1.5.0", engine.Version);
+        Assert.Equal("SaturnCore.xcframework", new iOSEmbeddedEngineManager().ExecutableFileName);
 
         var meter = new iOSTrafficMeter(() => (900, 450));
         Assert.Equal(new AdapterCounters(900, 450), meter.Read("utun0"));
 
         var lowMtu = iOSPacketTunnelConfig.FromRequest(new VpnSessionRequest
         {
-            Profile = new Profile { Name = "Low", Endpoint = new EndpointConfig { Hostname = "h.test", Addresses = ["1.2.3.4:443"] } },
+            Profile = new Profile { Name = "Low", Endpoint = new EndpointConfig { CustomSni = "h.test", Addresses = ["1.2.3.4:443"] } },
             Settings = new AppSettings { TunMtu = 200 },
             Mode = ConnectionMode.Tun,
             Rules = [],

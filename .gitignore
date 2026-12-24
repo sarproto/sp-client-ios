@@ -19,9 +19,9 @@ DerivedData/
 *.ipa
 Saturn.app/
 Saturn.app/
-third_party/TrustTunnel/*.xcframework/
+third_party/saturn/*.xcframework/
 *.dSYM/
 *.zip
-!third_party/TrustTunnel/TrustTunnelClient-ios-1.3.0.zip
+!third_party/saturn-vpn/saturn-ios-1.3.0.zip
 *.mobileprovision
 *.p12

@@ -22,7 +22,7 @@
 
 # Saturn for iOS
 
-An open-source native iOS VPN client built with **.NET 10 for iOS (UIKit)**, `NEPacketTunnelProvider`, and the shared portable [saturn-client-shared](https://github.com/saturn-vpn/saturn-client-shared) core (`shared/` submodule). Powered by the upstream **TrustTunnel iOS SDK** (`TrustTunnelClient.xcframework` v1.3.0, Apache-2.0).
+An open-source native iOS VPN client built with **.NET 10 for iOS (UIKit)**, `NEPacketTunnelProvider`, and the shared portable [saturn-client-shared](https://github.com/saturn-vpn/saturn-client-shared) core (`shared/` submodule). Powered by the upstream **Saturn iOS SDK** (`SaturnCore.xcframework` v1.3.0, Apache-2.0).
 
 ## What's included
 
@@ -30,13 +30,13 @@ An open-source native iOS VPN client built with **.NET 10 for iOS (UIKit)**, `NE
   - `iOSAppPaths` — app container and App Group (`group.org.saturn.ui`) paths;
   - `iOSSecretProtector` — AES-256-GCM envelope encryption backed by `IIosKeychainBridge` (App Group Keychain Sharing + legacy `plain1:` compatibility);
   - `iOSVpnBackend` (`SupportsProxyMode = false`) — `NEPacketTunnelProvider` session state machine, MTU clamping (`576..1400`), and split-tunneling route compiler;
-  - `iOSEmbeddedEngineManager` — reports bundled `TrustTunnelClient.xcframework` v1.3.0.
+  - `iOSEmbeddedEngineManager` — reports bundled `SaturnCore.xcframework` v1.3.0.
 - **`src/Saturn.iOS.App`** (`net10.0-ios`) — native UIKit app head featuring:
-  - 5-tab UI (`Home`, `Servers`, `Routing`, `Logs`, `Settings`) with VoiceOver labels, animated orbital shield (`CADisplayLink` paused in background), haptic feedback, dark/light themes, swipe-to-delete servers, Kill Switch (On-Demand rule), and `saturn://`/`tt://` deep-link import;
+  - 5-tab UI (`Home`, `Servers`, `Routing`, `Logs`, `Settings`) with VoiceOver labels, animated orbital shield (`CADisplayLink` paused in background), haptic feedback, dark/light themes, swipe-to-delete servers, Kill Switch (On-Demand rule), and `saturn://` deep-link import;
   - `IosKeychainBridge` — persistent `SecKeyChain` storage with safe unsigned Simulator fallback;
   - `NetworkExtensionBridge` — `NEVpnConnection.StatusDidChangeNotification` observer, fail-fast error handling, proper disconnect wait, and App Group configuration;
   - `Assets.xcassets` (`AppIcon.appiconset`, `LaunchLogo.imageset`) and `LaunchScreen.storyboard`.
-- **`PacketTunnelExtension/`** — Swift `NEPacketTunnelProvider` (`AGPacketTunnelProvider` from TrustTunnel Client v1.3.0) with App Group and Keychain Sharing entitlements.
+- **`PacketTunnelExtension/`** — Swift `NEPacketTunnelProvider` (`NEPacketTunnelProvider` from Saturn Client v1.3.0) with App Group and Keychain Sharing entitlements.
 - **`scripts/build-extension.sh`** — builds `SaturnTunnel.appex`, syncs bundle version from `Saturn.app`, and embeds the frameworks into `Saturn.app/PlugIns`.
 - **`tests/Saturn.iOS.Tests`** — unit tests for iOS adapters and packet tunnel configuration.
 
@@ -69,4 +69,4 @@ Full documentation is available at [https://saturn-vpn.github.io/clients/ios](ht
 
 ## Attribution & License
 
-Application code is licensed under the **MIT License** ([LICENSE](LICENSE)). The bundled **TrustTunnel Client** iOS SDK (v1.3.0, AdGuard Software Limited / TrustTunnel) is licensed under **Apache-2.0**; see `third_party/TrustTunnel/LICENSE`.
+Application code is licensed under the **MIT License** ([LICENSE](LICENSE)). The bundled **Saturn Client** iOS SDK (v1.3.0, Saturn VPN Contributors / Saturn) is licensed under **Apache-2.0**; see `third_party/saturn/LICENSE`.

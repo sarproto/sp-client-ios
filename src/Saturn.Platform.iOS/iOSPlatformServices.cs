@@ -41,23 +41,23 @@ public sealed class iOSProtocolService : IUrlProtocolService
     public void Unregister() { }
 }
 
-/// <summary>Status-only engine manager for the embedded Saturn static framework.</summary>
+/// <summary>Status-only engine manager for the embedded Saturn v1.0 XCFramework.</summary>
 public sealed class iOSEmbeddedEngineManager : IEngineManager
 {
     private readonly string _version;
 
-    public iOSEmbeddedEngineManager(string version = "1.3.0") => _version = version;
+    public iOSEmbeddedEngineManager(string version = "1.0.0") => _version = version;
 
-    public string ExecutableFileName => "TrustTunnelClient.xcframework";
-    public string? BundledExecutablePath => "embedded://TrustTunnelClient.xcframework";
+    public string ExecutableFileName => "SaturnCore.xcframework";
+    public string? BundledExecutablePath => "embedded://SaturnCore.xcframework";
 
     public EngineInfo? Find(string? configuredPath = null) =>
-        new("embedded://TrustTunnelClient.xcframework", "", _version, IsBundled: true);
+        new("embedded://SaturnCore.xcframework", "", _version, IsBundled: true);
 
     public Task<EngineDownloadResult> DownloadLatestAsync(
         IProgress<(double Percent, string Status)>? progress = null,
         CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The Saturn engine is embedded inside the iOS app extension.");
+        throw new NotSupportedException("The SATURN v1.0 engine is embedded inside the iOS app extension.");
 }
 
 public sealed class iOSTrafficMeter : ITrafficMeter

@@ -86,9 +86,7 @@ public sealed class AppDelegate : UIApplicationDelegate
     {
         var text = url.AbsoluteString;
         if (_main != null && !string.IsNullOrWhiteSpace(text) &&
-            (text.StartsWith("saturn://", StringComparison.OrdinalIgnoreCase) ||
-             text.StartsWith("saturn://", StringComparison.OrdinalIgnoreCase) ||
-             text.StartsWith("tt://", StringComparison.OrdinalIgnoreCase)))
+            text.StartsWith("saturn://", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
@@ -580,7 +578,7 @@ public sealed class SettingsViewController(MainViewModel main) : UIViewControlle
         _engineLabel.TextColor = UIColor.FromRGB(118, 136, 166);
         _engineLabel.TextAlignment = UITextAlignment.Center;
         _engineLabel.Font = UIFont.SystemFontOfSize(12);
-        _engineLabel.Text = $"Engine: TrustTunnelClient.xcframework {main.Settings.EngineVersion}";
+        _engineLabel.Text = $"Engine: SaturnCore.xcframework {main.Settings.EngineVersion}";
 
         _versionLabel.TextColor = UIColor.FromRGB(118, 136, 166);
         _versionLabel.TextAlignment = UITextAlignment.Center;
@@ -753,19 +751,19 @@ internal sealed class NetworkExtensionBridge : IIosTunnelBridge
 
     public async Task StartTunnelAsync(iOSPacketTunnelConfig config, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(config.Toml))
-            throw new InvalidOperationException("Missing packet tunnel configuration.");
+        if (string.IsNullOrWhiteSpace(config.ConfigJson))
+            throw new InvalidOperationException("Missing Saturn packet tunnel configuration.");
         var managers = await NETunnelProviderManager.LoadAllFromPreferencesAsync();
         var manager = managers.OfType<NETunnelProviderManager>().FirstOrDefault(m =>
             (m.ProtocolConfiguration as NETunnelProviderProtocol)?.ProviderBundleIdentifier == ExtensionId)
             ?? new NETunnelProviderManager();
         var providerConfiguration = new NSDictionary<NSString, NSObject>(
-            new NSString[] { new NSString("config"), new NSString("appGroup"), new NSString("bundleIdentifier") },
-            new NSObject[] { new NSString(config.Toml), new NSString(iOSAppPaths.AppGroupIdentifier), new NSString(ExtensionId) });
+            new NSString[] { new NSString("config_json"), new NSString("mtu"), new NSString("appGroup"), new NSString("bundleIdentifier") },
+            new NSObject[] { new NSString(config.ConfigJson), NSNumber.FromInt32(config.Mtu), new NSString(iOSAppPaths.AppGroupIdentifier), new NSString(ExtensionId) });
         var protocol = new NETunnelProviderProtocol
         {
             ProviderBundleIdentifier = ExtensionId,
-            ServerAddress = config.Hostname,
+            ServerAddress = config.Sni,
             ProviderConfiguration = providerConfiguration,
         };
         manager.ProtocolConfiguration = protocol;

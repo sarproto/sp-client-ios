@@ -32,8 +32,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: PacketTunnelExtension.entitlements
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
     dependencies:
-      - framework: ../third_party/TrustTunnel/TrustTunnelClient.xcframework
-        embed: true
-      - framework: ../third_party/TrustTunnel/VpnClientFramework.xcframework
-        embed: true
+      - framework: ../third_party/saturn/SaturnCore.xcframework
+        embed: false
       - sdk: NetworkExtension.framework

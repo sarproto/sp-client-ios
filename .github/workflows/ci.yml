@@ -96,8 +96,8 @@ jobs:
           test -n "$sim_app"
           bash scripts/build-extension.sh Release iphonesimulator "$sim_app" arm64
           test -x "$sim_app/PlugIns/SaturnTunnel.appex/SaturnTunnel"
-          test -f "$sim_app/PlugIns/SaturnTunnel.appex/Frameworks/TrustTunnelClient.framework/TrustTunnelClient"
-          test -f "$sim_app/PlugIns/SaturnTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
+          test -f "$sim_app/PlugIns/SaturnTunnel.appex/Frameworks/SaturnTunnel"
+          test -f "$sim_app/PlugIns/SaturnTunnel.appex/Frameworks/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$sim_app" artifacts/saturn-client-ios-simulator-arm64.zip
 
           dotnet build "$proj" -c Release -r ios-arm64 $tpv_arg -p:ValidateXcodeVersion=false -p:EnableCodeSigning=false -o artifacts/dev
@@ -105,8 +105,8 @@ jobs:
           test -n "$dev_app"
           bash scripts/build-extension.sh Release iphoneos "$dev_app" arm64
           test -x "$dev_app/PlugIns/SaturnTunnel.appex/SaturnTunnel"
-          test -f "$dev_app/PlugIns/SaturnTunnel.appex/Frameworks/TrustTunnelClient.framework/TrustTunnelClient"
-          test -f "$dev_app/PlugIns/SaturnTunnel.appex/Frameworks/VpnClientFramework.framework/VpnClientFramework"
+          test -f "$dev_app/PlugIns/SaturnTunnel.appex/Frameworks/SaturnTunnel"
+          test -f "$dev_app/PlugIns/SaturnTunnel.appex/Frameworks/Info.plist"
           cp -R "$dev_app" artifacts/payload/Payload/
           (cd artifacts/payload && zip -ryq ../saturn-client-ios-unsigned.ipa Payload)
 

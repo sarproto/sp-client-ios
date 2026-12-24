@@ -11,20 +11,21 @@ public sealed class iOSPacketTunnelConfig
 {
     public string ProfileId { get; set; } = "";
     public string ProfileName { get; set; } = "";
-    public string Hostname { get; set; } = "";
+    public string Sni { get; set; } = "";
     public List<string> Addresses { get; set; } = [];
-    public string Username { get; set; } = "";
-    public string Password { get; set; } = "";
-    public string UpstreamProtocol { get; set; } = "http2";
-    public string TlsProfile { get; set; } = "safari";
-    public bool AntiDpi { get; set; }
-    public bool PostQuantum { get; set; } = true;
+    public string PinSha256 { get; set; } = "";
+    public string DevicePrivateKey { get; set; } = "";
+    public string EnrollGrant { get; set; } = "";
+    public string Transport { get; set; } = "auto";
+    public bool Stealth { get; set; } = true;
+    public bool Padding { get; set; } = true;
     public int Mtu { get; set; } = 1280;
     public bool AllowIpv6 { get; set; } = true;
     public bool KillSwitch { get; set; }
     public List<string> DnsUpstreams { get; set; } = [];
     public string VpnMode { get; set; } = "general";
     public List<string> Exclusions { get; set; } = [];
+    public string ConfigJson { get; set; } = "";
     public string Toml { get; set; } = "";
 
     public static iOSPacketTunnelConfig FromRequest(VpnSessionRequest request)
@@ -33,25 +34,26 @@ public sealed class iOSPacketTunnelConfig
         var settings = request.Settings.Clone();
         settings.TunMtu = Math.Clamp(settings.TunMtu, 576, 1400);
         var engine = ClientConfigWriter.Build(request.Profile, settings, ConnectionMode.Tun, 10809,
-            plan.VpnMode, plan.Exclusions);
+            plan.VpnMode, plan.Exclusions, includeDeviceKey: true);
         return new iOSPacketTunnelConfig
         {
             ProfileId = request.Profile.Id.ToString(),
             ProfileName = request.Profile.Name,
-            Hostname = request.Profile.Endpoint.Hostname,
+            Sni = request.Profile.Endpoint.EffectiveSni,
             Addresses = [.. request.Profile.Endpoint.Addresses],
-            Username = request.Profile.Endpoint.Username,
-            Password = request.Profile.Password,
-            UpstreamProtocol = request.Profile.Endpoint.UpstreamProtocol.ToConfigValue(),
-            TlsProfile = request.Profile.Endpoint.TlsProfile.ToConfigValue(),
-            AntiDpi = request.Profile.Endpoint.AntiDpi,
-            PostQuantum = settings.PostQuantum,
+            PinSha256 = request.Profile.Endpoint.PinSha256,
+            DevicePrivateKey = request.Profile.Endpoint.DevicePrivateKey,
+            EnrollGrant = request.Profile.Endpoint.EnrollGrant,
+            Transport = request.Profile.Endpoint.Transport.ToConfigValue(),
+            Stealth = request.Profile.Endpoint.Stealth && settings.StealthMode,
+            Padding = request.Profile.Endpoint.Padding,
             Mtu = settings.TunMtu,
             AllowIpv6 = settings.TunAllowIpv6,
             KillSwitch = settings.KillSwitch,
             DnsUpstreams = [.. request.Profile.Endpoint.DnsUpstreams],
             VpnMode = plan.VpnMode,
             Exclusions = [.. plan.Exclusions],
+            ConfigJson = engine.Json,
             Toml = engine.Toml,
         };
     }
@@ -59,7 +61,6 @@ public sealed class iOSPacketTunnelConfig
     public string ToJson() => JsonSerializer.Serialize(this);
 }
 
-/// <summary>Bridge to iOS <c>NETunnelProviderManager</c> / <c>NEPacketTunnelProvider</c> extension.</summary>
 public interface IIosTunnelBridge
 {
     event Action<VpnSessionState, string?>? TunnelStateChanged;
@@ -68,21 +69,13 @@ public interface IIosTunnelBridge
     VpnTrafficCounters ReadCounters();
 }
 
-/// <summary>Portable iOS VPN backend targeting NetworkExtension (child processes are forbidden on iOS).</summary>
-public sealed class iOSVpnBackend : IVpnBackend
+public sealed class iOSVpnBackend(IIosTunnelBridge bridge) : IVpnBackend
 {
-    private readonly IIosTunnelBridge _bridge;
-
     public bool SupportsProxyMode => false;
 
-    public iOSVpnBackend(IIosTunnelBridge bridge) => _bridge = bridge;
+    public IVpnSession CreateSession(VpnSessionRequest request) => new iOSVpnSession(bridge, request);
 
-    public IVpnSession CreateSession(VpnSessionRequest request) => new iOSVpnSession(_bridge, request);
-
-    public void RecoverStaleProcesses(AppSettings settings)
-    {
-        // iOS does not allow child processes; NetworkExtension manages extension lifecycle.
-    }
+    public void RecoverStaleProcesses(AppSettings settings) { }
 }
 
 public sealed class iOSVpnSession : IVpnSession
